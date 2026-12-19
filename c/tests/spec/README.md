@@ -7,4 +7,7 @@ must compare
 stable semantic fields, diagnostics, limits, and canonical bytes without a
 shared process or parser implementation.
 
-Last reviewed: 2026-09-03
+Deterministic seed-regression checks over the shared corpus belong in
+`tests/seed_regression/`.
+
+Last reviewed: 2026-12-19

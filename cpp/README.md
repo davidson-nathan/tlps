@@ -110,7 +110,7 @@ lexing, source handling, concrete and abstract syntax, resolution, validation,
 and conversion.
 The shared-spec test runner reads the shared specification fixtures directly
 from the root `tests/fixtures/spec/` tree and is part of normal C++ testing.
-Deterministic fuzz replay processes each discovered checked-in corpus input
+Deterministic seed regression checks each discovered checked-in corpus input
 twice under fixed budgets. These test targets do not claim that external
 sanitizer or leak-tool runs have passed; their availability is reported during
 CMake configuration.
@@ -171,16 +171,16 @@ Run a separate LeakSanitizer build only when CMake reports that its flag is
 supported. On platforms where AddressSanitizer includes leak detection, inspect
 that runtime result rather than combining address and leak sanitizer flags.
 
-The fuzz replay executable consumes the shared lexer, parser, and marshal
+The seed regression executable consumes the shared lexer, parser, and marshal
 corpus directories directly. Its self-test uses temporary local data.
 
 Focused test selections can be run with the registered names:
 
 ```sh
-ctest --test-dir cpp/build -R '^tlps_cpp_unit_limits'
-ctest --test-dir cpp/build -R '^tlps_cpp_unit_resolve|^tlps_cpp_unit_validate'
-ctest --test-dir cpp/build -R '^tlps_cpp_api_views|^tlps_cpp_unit_canonical'
-ctest --test-dir cpp/build -R '^tlps_cpp_unit_convert|^tlps_cpp_unit_traits|^tlps_cpp_unit_to_value'
+ctest --test-dir cpp/build -R '^tlps_cpp_unit_budget'
+ctest --test-dir cpp/build -R '^tlps_cpp_unit_resolver'
+ctest --test-dir cpp/build -R '^tlps_cpp_unit_document'
+ctest --test-dir cpp/build -R '^tlps_cpp_unit_convert'
 ```
 
-Last reviewed: 2026-12-13
+Last reviewed: 2026-12-19

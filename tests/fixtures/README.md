@@ -31,7 +31,9 @@ The category requirements are:
 - `limits`: one `.limits` companion and exactly one of `.expected.values` or
   `.expected.error`; `.expected.output` is not used.
 
-The shared fuzz corpus is separate from the specification groups:
+The shared seed corpus is separate from the specification groups. These files
+are fixed inputs for deterministic seed-regression tests and also seed the
+available engine-driven fuzz targets; the directory name reflects their origin:
 
 | Directory | Seed role |
 |---|---|
@@ -39,9 +41,8 @@ The shared fuzz corpus is separate from the specification groups:
 | `tests/fixtures/fuzz/parser/` | Parser inputs, stored as `.tlps` files; seeds also exercise semantic validation. |
 | `tests/fixtures/fuzz/marshal/` | Number inputs, stored as `.number` files. |
 
-Fuzz harnesses are owned by the implementations, not by this shared corpus.
-The native C replay harness is under `c/tests/spec/fuzz_replay.c`; the C, C++,
-Rust, and Go implementation trees retain their respective native harnesses.
+Fuzz harnesses and seed-regression runners are owned by the implementations,
+not by this shared corpus. Go, C, C++, and Rust have engine-driven targets.
 
 ## Companion formats
 
@@ -98,7 +99,7 @@ Semantic comparisons preserve record order and compare each record's kind and
 path exactly. JSON object field order is ignored, while array order and JSON
 values are compared. Number records retain their input `lexeme` and also
 record the normalized `canonical` spelling, so spelling and mathematical
-value are both represented. Canonical replay comparisons additionally ignore
+value are both represented. Canonical reparse comparisons additionally ignore
 number `lexeme` and discriminator source position because canonical text may
 normalize those details; they still compare semantic and origin metadata.
 
@@ -159,8 +160,9 @@ implementations that consume the fixture.
 
 ## Ownership and execution
 
-Fixtures are shared data; parsing, comparison, and fuzz execution belong to
-each implementation's own runner and public implementation. The Go runner at
+Fixtures are shared data; parsing, comparison, seed regression, and fuzz
+execution belong to each implementation's own runner and public
+implementation. The Go runner at
 `go/tests/spec/runner.go` discovers all four specification groups and is run
 with `go -C go test -race -count=1 ./...`. The C runner and fixture discovery
 are under `c/tests/spec/`; run its focused fixture suite with
@@ -205,4 +207,4 @@ contract mismatch in the normative specification and all affected
 implementations before treating it as accepted behavior. Do not infer a new
 language rule from one implementation's output.
 
-Last reviewed: 2026-10-31
+Last reviewed: 2026-12-19

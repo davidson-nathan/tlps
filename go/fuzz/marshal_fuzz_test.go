@@ -4,7 +4,7 @@ import (
 	"testing"
 )
 
-func FuzzMarshalNumbersAndContainers(f *testing.F) {
+func FuzzMarshal(f *testing.F) {
 	seeds, err := readCorpus(marshalCorpusDir)
 	if err != nil {
 		f.Fatal(err)
@@ -13,7 +13,7 @@ func FuzzMarshalNumbersAndContainers(f *testing.F) {
 		f.Add(seed.data)
 	}
 	f.Fuzz(func(t *testing.T, number string) {
-		if err := replayMarshalSeed(number); err != nil {
+		if err := checkMarshal(number); err != nil {
 			t.Fatal(err)
 		}
 	})

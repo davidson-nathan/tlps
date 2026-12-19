@@ -1,24 +1,34 @@
-# C++ Fuzz Harnesses
+# C++ libFuzzer targets
 
-The deterministic replay executable reads the shared
-`tests/fixtures/fuzz/{lexer,parser,marshal}/` corpus directly. Lexer and parser
-inputs are `.tlps` files; marshal inputs are `.number` files. No corpus data is
-copied under `cpp/`. Every discovered input is replayed twice and must produce
-the same bounded classification. Expected parse and conversion failures are
-classified separately from replay failures.
+The C++ implementation provides independent `lexer`, `parser`, and `marshal`
+libFuzzer targets. Each target sends raw input to the same harness used by the
+deterministic seed regression runner. The harness applies its category check
+twice and fails if either run is rejected or the classifications differ.
 
-The replay budget is 256 KiB each for input and canonical output, 64 levels of
-value depth, 32 levels of type depth, 2,048 declarations, 16,384 tokens and
-type nodes, 65,536 value and conversion nodes, 16,384 reference operations,
-65,536 validation and union operations, 8,192 entries per array or map and
-65,536 total entries of each kind. Individual strings and total key bytes are
-limited to 64 KiB; numeric lexemes are limited to 4,096 digits and exponents
-to 10,000. The source also bounds fields, schemas, diagnostics, and replay
-classification to 512 KiB.
+Configure with Clang in a separate build tree:
 
-The ordinary replay target uses only the C++ standard library. Optional
-compiler sanitizer, leak-tool, and LibFuzzer flag availability are reported by
-CMake when configured; no external fuzz engine is required by deterministic
-replay.
+```sh
+cmake -S cpp/fuzz -B cpp/build-fuzz -DCMAKE_BUILD_TYPE=Debug \
+  -DCMAKE_CXX_COMPILER=clang++
+cmake --build cpp/build-fuzz \
+  --target tlps_cpp_fuzz_lexer tlps_cpp_fuzz_parser tlps_cpp_fuzz_marshal
+```
 
-Last reviewed: 2026-09-25
+Run targets with a writable work corpus before the checked-in seed corpus.
+libFuzzer writes generated inputs and artifacts only to the work directory:
+
+```sh
+work=$(mktemp -d)
+for area in lexer parser marshal; do
+  mkdir -p "$work/$area"
+  cpp/build-fuzz/tlps_cpp_fuzz_$area -runs=0 \
+    -artifact_prefix="$work/$area/" "$work/$area" "tests/fixtures/fuzz/$area" || exit 1
+done
+```
+
+The fuzz configuration instruments the implementation and harness with
+`-fsanitize=fuzzer-no-link`, then links each target with
+`-fsanitize=fuzzer`. It is isolated from `cpp/CMakeLists.txt`, so ordinary
+builds and tests do not require Clang or libFuzzer.
+
+Last reviewed: 2026-12-19

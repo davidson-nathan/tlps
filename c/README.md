@@ -1,9 +1,9 @@
 # TLPS C Implementation
 
 This directory owns the independent C implementation and public C ABI. Its
-build is defined by `CMakeLists.txt`. Language-conformance integration reads
-the shared specification fixtures from `tests/fixtures/spec/`, and fuzz replay
-uses `tests/fixtures/fuzz/`.
+build is defined by `CMakeLists.txt`. Specification tests read the shared
+fixtures from `tests/fixtures/spec/`, and deterministic seed regression tests
+use `tests/fixtures/fuzz/`.
 
 The implementation is not a dependency of the C++, Rust, or Go
 implementations.
@@ -51,9 +51,10 @@ named values, selecting the final default value, reading exact text and number
 views, and emitting canonical bytes. Examples are user-facing programs, not
 tests, and do not consume shared test fixtures.
 
-Tests independently exercise C implementation behavior. The language-
-conformance CTest entries consume the shared specification fixtures directly;
-the C ABI tests remain in `tests/api/abi_test.c`. The shared fixture contract
-is described in `../tests/fixtures/README.md`.
+Tests independently exercise C implementation behavior. Specification tests
+consume the shared fixtures directly, integration tests live in
+`tests/integration/`, and deterministic seed checks live in
+`tests/seed_regression/`. The shared fixture contract is described in
+`../tests/fixtures/README.md`.
 
-Last reviewed: 2026-10-31
+Last reviewed: 2026-12-19

@@ -109,11 +109,11 @@ target_compile_definitions(tlps_spec_runner_support
             TLPS_FUZZ_MARSHAL_ROOT="${TLPS_FUZZ_MARSHAL_ROOT}")
 tlps_enable_warnings(tlps_spec_runner_support)
 
-add_library(tlps_public_header_compile_c OBJECT tests/api/public_header_compile.c)
+add_library(tlps_public_header_compile_c OBJECT tests/integration/public_header_compile.c)
 target_include_directories(tlps_public_header_compile_c PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 tlps_enable_warnings(tlps_public_header_compile_c)
 
-add_library(tlps_public_header_compile_cpp OBJECT tests/api/public_header_compile.cpp)
+add_library(tlps_public_header_compile_cpp OBJECT tests/integration/public_header_compile.cpp)
 target_include_directories(tlps_public_header_compile_cpp PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 tlps_enable_warnings(tlps_public_header_compile_cpp)
 
@@ -162,129 +162,129 @@ tlps_enable_warnings(tlps_spec_all_test)
 add_custom_target(tlps_spec_all DEPENDS tlps_spec_all_test)
 add_test(NAME tlps_spec_all COMMAND tlps_spec_all_test)
 
-add_executable(tlps_fuzz_replay_test
-               tests/spec/fuzz_replay.c
-               fuzz/fuzz.c
+add_executable(tlps_seed_regression_test
+               tests/seed_regression/runner.c
+               fuzz/harness.c
                fuzz/lexer.c
                fuzz/parser.c
                fuzz/marshal.c
                $<TARGET_OBJECTS:tlps_spec_runner_support>)
-target_link_libraries(tlps_fuzz_replay_test PRIVATE tlps_c)
-target_include_directories(tlps_fuzz_replay_test
+target_link_libraries(tlps_seed_regression_test PRIVATE tlps_c)
+target_include_directories(tlps_seed_regression_test
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
             ${CMAKE_CURRENT_SOURCE_DIR}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/spec
             ${CMAKE_CURRENT_SOURCE_DIR}/fuzz)
-target_compile_definitions(tlps_fuzz_replay_test
+target_compile_definitions(tlps_seed_regression_test
     PRIVATE TLPS_FUZZ_LEXER_ROOT="${TLPS_FUZZ_LEXER_ROOT}"
             TLPS_FUZZ_PARSER_ROOT="${TLPS_FUZZ_PARSER_ROOT}"
             TLPS_FUZZ_MARSHAL_ROOT="${TLPS_FUZZ_MARSHAL_ROOT}")
-tlps_enable_warnings(tlps_fuzz_replay_test)
-add_custom_target(tlps_fuzz_replay DEPENDS tlps_fuzz_replay_test)
-add_test(NAME tlps_fuzz_replay COMMAND tlps_fuzz_replay_test)
+tlps_enable_warnings(tlps_seed_regression_test)
+add_custom_target(tlps_seed_regression DEPENDS tlps_seed_regression_test)
+add_test(NAME tlps_seed_regression COMMAND tlps_seed_regression_test)
 
-add_executable(tlps_spec_syntax_test
-               tests/spec/syntax.c
+add_executable(tlps_seed_regression_syntax_probe_test
+               tests/seed_regression/syntax_probe.c
                $<TARGET_OBJECTS:tlps_spec_runner_support>
                $<TARGET_OBJECTS:tlps_c_runner_support>)
-target_link_libraries(tlps_spec_syntax_test PRIVATE tlps_c)
-target_include_directories(tlps_spec_syntax_test
+target_link_libraries(tlps_seed_regression_syntax_probe_test PRIVATE tlps_c)
+target_include_directories(tlps_seed_regression_syntax_probe_test
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
             ${CMAKE_CURRENT_SOURCE_DIR}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/spec
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/support)
-target_compile_definitions(tlps_spec_syntax_test
+target_compile_definitions(tlps_seed_regression_syntax_probe_test
     PRIVATE TLPS_FUZZ_PARSER_ROOT="${TLPS_FUZZ_PARSER_ROOT}")
-tlps_enable_warnings(tlps_spec_syntax_test)
-add_custom_target(tlps_spec_syntax DEPENDS tlps_spec_syntax_test)
-add_test(NAME tlps_spec_syntax COMMAND tlps_spec_syntax_test)
-set_tests_properties(tlps_fuzz_replay PROPERTIES TIMEOUT 30)
+tlps_enable_warnings(tlps_seed_regression_syntax_probe_test)
+add_custom_target(tlps_seed_regression_syntax_probe DEPENDS tlps_seed_regression_syntax_probe_test)
+add_test(NAME tlps_seed_regression_syntax_probe COMMAND tlps_seed_regression_syntax_probe_test)
+set_tests_properties(tlps_seed_regression PROPERTIES TIMEOUT 30)
 
-add_executable(tlps_allocation_test tests/unit/allocator_test.c)
-target_link_libraries(tlps_allocation_test PRIVATE tlps_c)
-target_include_directories(tlps_allocation_test
+add_executable(tlps_unit_allocation_test tests/unit/allocator_test.c)
+target_link_libraries(tlps_unit_allocation_test PRIVATE tlps_c)
+target_include_directories(tlps_unit_allocation_test
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR})
-tlps_enable_warnings(tlps_allocation_test)
-add_test(NAME tlps_allocation COMMAND tlps_allocation_test)
+tlps_enable_warnings(tlps_unit_allocation_test)
+add_test(NAME tlps_unit_allocation COMMAND tlps_unit_allocation_test)
 
-add_executable(tlps_diagnostics_limits_test tests/unit/diagnostic_test.c)
-target_link_libraries(tlps_diagnostics_limits_test PRIVATE tlps_c)
-target_include_directories(tlps_diagnostics_limits_test
+add_executable(tlps_unit_diagnostics_test tests/unit/diagnostic_test.c)
+target_link_libraries(tlps_unit_diagnostics_test PRIVATE tlps_c)
+target_include_directories(tlps_unit_diagnostics_test
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR})
-tlps_enable_warnings(tlps_diagnostics_limits_test)
-add_test(NAME tlps_diagnostics_limits COMMAND tlps_diagnostics_limits_test)
+tlps_enable_warnings(tlps_unit_diagnostics_test)
+add_test(NAME tlps_unit_diagnostics COMMAND tlps_unit_diagnostics_test)
 
-add_executable(tlps_public_api_test tests/api/public_api_test.c)
-target_link_libraries(tlps_public_api_test PRIVATE tlps_c)
-target_include_directories(tlps_public_api_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-tlps_enable_warnings(tlps_public_api_test)
-add_test(NAME tlps_public_api COMMAND tlps_public_api_test)
+add_executable(tlps_integration_public_api_test tests/integration/public_api_test.c)
+target_link_libraries(tlps_integration_public_api_test PRIVATE tlps_c)
+target_include_directories(tlps_integration_public_api_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+tlps_enable_warnings(tlps_integration_public_api_test)
+add_test(NAME tlps_integration_public_api COMMAND tlps_integration_public_api_test)
 
-add_executable(tlps_memory_test tests/memory/allocation_memory_test.c)
-target_link_libraries(tlps_memory_test PRIVATE tlps_c)
-target_include_directories(tlps_memory_test
+add_executable(tlps_integration_memory_test tests/integration/allocation_memory_test.c)
+target_link_libraries(tlps_integration_memory_test PRIVATE tlps_c)
+target_include_directories(tlps_integration_memory_test
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR})
-tlps_enable_warnings(tlps_memory_test)
-add_test(NAME tlps_memory COMMAND tlps_memory_test)
+tlps_enable_warnings(tlps_integration_memory_test)
+add_test(NAME tlps_integration_memory COMMAND tlps_integration_memory_test)
 
-add_executable(tlps_memory_safety_test tests/memory/ownership_safety_test.c)
-target_link_libraries(tlps_memory_safety_test PRIVATE tlps_c)
-target_include_directories(tlps_memory_safety_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-tlps_enable_warnings(tlps_memory_safety_test)
-add_test(NAME tlps_memory_safety COMMAND tlps_memory_safety_test)
+add_executable(tlps_integration_memory_safety_test tests/integration/ownership_safety_test.c)
+target_link_libraries(tlps_integration_memory_safety_test PRIVATE tlps_c)
+target_include_directories(tlps_integration_memory_safety_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+tlps_enable_warnings(tlps_integration_memory_safety_test)
+add_test(NAME tlps_integration_memory_safety COMMAND tlps_integration_memory_safety_test)
 
-add_executable(tlps_lexer_test tests/unit/lexer_test.c)
-target_link_libraries(tlps_lexer_test PRIVATE tlps_c)
-target_include_directories(tlps_lexer_test
+add_executable(tlps_unit_lexer_test tests/unit/lexer_test.c)
+target_link_libraries(tlps_unit_lexer_test PRIVATE tlps_c)
+target_include_directories(tlps_unit_lexer_test
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR})
-tlps_enable_warnings(tlps_lexer_test)
-add_test(NAME tlps_lexer COMMAND tlps_lexer_test)
+tlps_enable_warnings(tlps_unit_lexer_test)
+add_test(NAME tlps_unit_lexer COMMAND tlps_unit_lexer_test)
 
-add_executable(tlps_numbers_test tests/unit/number_test.c)
-target_link_libraries(tlps_numbers_test PRIVATE tlps_c)
-target_include_directories(tlps_numbers_test
+add_executable(tlps_unit_numbers_test tests/unit/number_test.c)
+target_link_libraries(tlps_unit_numbers_test PRIVATE tlps_c)
+target_include_directories(tlps_unit_numbers_test
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR})
-tlps_enable_warnings(tlps_numbers_test)
-add_test(NAME tlps_numbers COMMAND tlps_numbers_test)
+tlps_enable_warnings(tlps_unit_numbers_test)
+add_test(NAME tlps_unit_numbers COMMAND tlps_unit_numbers_test)
 
-add_executable(tlps_runner_boundary_test
+add_executable(tlps_support_syntax_probe_test
                tests/support/tlps_syntax_probe.c
                tests/support/tlps_syntax_probe_test.c)
-target_link_libraries(tlps_runner_boundary_test PRIVATE tlps_c)
-target_include_directories(tlps_runner_boundary_test
+target_link_libraries(tlps_support_syntax_probe_test PRIVATE tlps_c)
+target_include_directories(tlps_support_syntax_probe_test
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
             ${CMAKE_CURRENT_SOURCE_DIR}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/support)
-tlps_enable_warnings(tlps_runner_boundary_test)
-add_test(NAME tlps_runner_boundary COMMAND tlps_runner_boundary_test)
+tlps_enable_warnings(tlps_support_syntax_probe_test)
+add_test(NAME tlps_support_syntax_probe COMMAND tlps_support_syntax_probe_test)
 
-add_executable(tlps_api_views_test tests/api/api_views_test.c)
-target_link_libraries(tlps_api_views_test PRIVATE tlps_c)
-target_include_directories(tlps_api_views_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-tlps_enable_warnings(tlps_api_views_test)
-add_test(NAME tlps_api_views COMMAND tlps_api_views_test)
+add_executable(tlps_integration_api_views_test tests/integration/api_views_test.c)
+target_link_libraries(tlps_integration_api_views_test PRIVATE tlps_c)
+target_include_directories(tlps_integration_api_views_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+tlps_enable_warnings(tlps_integration_api_views_test)
+add_test(NAME tlps_integration_api_views COMMAND tlps_integration_api_views_test)
 
-add_executable(tlps_encoding_test tests/api/encoding_test.c)
-target_link_libraries(tlps_encoding_test PRIVATE tlps_c)
-target_include_directories(tlps_encoding_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-tlps_enable_warnings(tlps_encoding_test)
-add_test(NAME tlps_encoding COMMAND tlps_encoding_test)
-set_tests_properties(tlps_encoding PROPERTIES
+add_executable(tlps_integration_encoding_test tests/integration/encoding_test.c)
+target_link_libraries(tlps_integration_encoding_test PRIVATE tlps_c)
+target_include_directories(tlps_integration_encoding_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+tlps_enable_warnings(tlps_integration_encoding_test)
+add_test(NAME tlps_integration_encoding COMMAND tlps_integration_encoding_test)
+set_tests_properties(tlps_integration_encoding PROPERTIES
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     ENVIRONMENT "TLPS_FIXTURE_ROOT=${CMAKE_CURRENT_SOURCE_DIR}/../tests/fixtures/spec/canonical")
 
-add_executable(tlps_conversion_test tests/unit/convert_test.c)
-target_link_libraries(tlps_conversion_test PRIVATE tlps_c)
-target_include_directories(tlps_conversion_test
+add_executable(tlps_unit_conversion_test tests/unit/convert_test.c)
+target_link_libraries(tlps_unit_conversion_test PRIVATE tlps_c)
+target_include_directories(tlps_unit_conversion_test
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR})
-tlps_enable_warnings(tlps_conversion_test)
-add_test(NAME tlps_conversion COMMAND tlps_conversion_test)
+tlps_enable_warnings(tlps_unit_conversion_test)
+add_test(NAME tlps_unit_conversion COMMAND tlps_unit_conversion_test)
 
-add_executable(tlps_abi_test tests/api/abi_test.c)
-target_link_libraries(tlps_abi_test PRIVATE tlps_c)
-target_include_directories(tlps_abi_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-tlps_enable_warnings(tlps_abi_test)
-add_test(NAME tlps_abi COMMAND tlps_abi_test)
+add_executable(tlps_integration_abi_test tests/integration/abi_test.c)
+target_link_libraries(tlps_integration_abi_test PRIVATE tlps_c)
+target_include_directories(tlps_integration_abi_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+tlps_enable_warnings(tlps_integration_abi_test)
+add_test(NAME tlps_integration_abi COMMAND tlps_integration_abi_test)
 
 add_executable(tlps_c_example examples/basic.c)
 target_link_libraries(tlps_c_example PRIVATE tlps_c)

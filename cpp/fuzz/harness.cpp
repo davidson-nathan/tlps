@@ -1,4 +1,4 @@
-#include "replay.hpp"
+#include "harness.hpp"
 
 #include "internal/syntax.hpp"
 #include "lexer/lexer.hpp"
@@ -33,9 +33,9 @@ namespace fs = std::filesystem;
 
 constexpr std::size_t k_maxInputBytes = 256U * 1024U;
 constexpr std::size_t k_maxOutputBytes = 256U * 1024U;
-constexpr std::size_t k_maxReplayResultBytes = 512U * 1024U;
+constexpr std::size_t k_maxResultBytes = 512U * 1024U;
 
-tlps::Limits ReplayLimits()
+tlps::Limits HarnessLimits()
 {
     tlps::Limits limits;
     limits.maxInputBytes = k_maxInputBytes;
@@ -77,21 +77,6 @@ tlps::Limits ReplayLimits()
     throw std::runtime_error(seed.relativePath + " [" + seed.name + "]: " + std::string(message));
 }
 
-std::string ReadSeed(const Seed& seed)
-{
-    std::ifstream input(seed.path, std::ios::binary);
-    if (!input)
-        SeedFailure(seed, "cannot open corpus input");
-    std::ostringstream bytes;
-    bytes << input.rdbuf();
-    if (input.bad())
-        SeedFailure(seed, "failed while reading corpus input");
-    std::string result = bytes.str();
-    if (result.size() > k_maxInputBytes)
-        SeedFailure(seed, "input exceeds deterministic replay byte budget");
-    return result;
-}
-
 std::string DiagnosticSummary(const std::vector<tlps::Diagnostic>& diagnostics)
 {
     std::string result;
@@ -121,7 +106,7 @@ void CheckSyntaxPipeline(const Seed& seed, const tlps::detail::SyntaxPipeline& s
 {
     if (syntax.error)
     {
-        if (syntax.error->code == tlps::ErrorCode::TokenLimit && syntax.tokens.size() > ReplayLimits().maxTokens)
+        if (syntax.error->code == tlps::ErrorCode::TokenLimit && syntax.tokens.size() > HarnessLimits().maxTokens)
             SeedFailure(seed, "lexer exceeded the configured token budget");
         return;
     }
@@ -157,9 +142,9 @@ void CheckSyntaxPipeline(const Seed& seed, const tlps::detail::SyntaxPipeline& s
         SeedFailure(seed, "parser recovery made no progress and did not terminate at end of input");
 }
 
-std::string ReplayLexer(const Seed& seed, std::string_view source)
+std::string CheckLexerOnce(const Seed& seed, std::string_view source)
 {
-    tlps::detail::CheckedBudget budget(ReplayLimits());
+    tlps::detail::CheckedBudget budget(HarnessLimits());
     const auto syntax = tlps::detail::BuildSyntaxPipeline(source, budget);
     CheckSyntaxPipeline(seed, syntax, source);
     std::string classification = "lexer:";
@@ -203,10 +188,10 @@ void CheckSuccessfulDocument(
     classification += ":canonical=" + canonical.Value();
 }
 
-std::string ReplayParser(const Seed& seed, std::string_view source)
+std::string CheckParserOnce(const Seed& seed, std::string_view source)
 {
     tlps::ParseOptions options;
-    options.limits = ReplayLimits();
+    options.limits = HarnessLimits();
     const auto parsed = tlps::Parse(source, options);
     std::string classification = "parser:";
     if (!parsed)
@@ -229,8 +214,6 @@ std::string TrimNumberLineEnding(std::string bytes)
     }
     else if (!bytes.empty() && bytes.back() == '\r')
         bytes.pop_back();
-    if (bytes.find_first_of("\r\n") != std::string::npos)
-        throw std::runtime_error("number seed contains more than one line");
     return bytes;
 }
 
@@ -246,7 +229,7 @@ std::string FloatSummary(const tlps::Result<double, tlps::Diagnostic>& value)
     return std::string(buffer.data(), encoded.ptr);
 }
 
-std::string ReplayMarshal(const Seed& seed, std::string_view input)
+std::string CheckMarshalOnce(const Seed& seed, std::string_view input)
 {
     std::string lexeme;
     try
@@ -264,7 +247,7 @@ std::string ReplayMarshal(const Seed& seed, std::string_view input)
     for (const char character : lexeme)
         if (character >= '0' && character <= '9')
             ++digits;
-    if (digits > ReplayLimits().maxNumberDigits)
+    if (digits > HarnessLimits().maxNumberDigits)
         return "marshal:budget=number-digits";
     const auto exponentPosition = lexeme.find_first_of("eE");
     if (exponentPosition != std::string::npos)
@@ -285,7 +268,7 @@ std::string ReplayMarshal(const Seed& seed, std::string_view input)
             }
             value = value * 10 + digit;
         }
-        if (value > ReplayLimits().maxNumberExponent)
+        if (value > HarnessLimits().maxNumberExponent)
             return "marshal:budget=number-exponent";
     }
 
@@ -301,7 +284,7 @@ std::string ReplayMarshal(const Seed& seed, std::string_view input)
     classification += ":f64=" + FloatSummary(number.Value().Float64());
 
     tlps::ParseOptions options;
-    options.limits = ReplayLimits();
+    options.limits = HarnessLimits();
     const std::string source = "const value = " + lexeme + ";\n";
     const auto parsed = tlps::Parse(source, options);
     if (!parsed)
@@ -433,21 +416,43 @@ std::vector<Seed> DiscoverSeeds(const fs::path& root)
     return seeds;
 }
 
-std::string Replay(const Seed& seed)
+namespace
 {
-    const std::string bytes = ReadSeed(seed);
-    std::string result;
-    if (seed.category == "lexer")
-        result = ReplayLexer(seed, bytes);
-    else if (seed.category == "parser")
-        result = ReplayParser(seed, bytes);
-    else if (seed.category == "marshal")
-        result = ReplayMarshal(seed, bytes);
-    else
-        SeedFailure(seed, "unsupported fuzz harness category");
-    if (result.size() > k_maxReplayResultBytes)
-        SeedFailure(seed, "replay classification exceeded its fixed byte budget");
-    return result;
+
+void CheckRaw(
+    std::string_view category, const std::uint8_t* data, std::size_t size,
+    std::string (*check)(const Seed&, std::string_view)
+)
+{
+    if (size > k_maxInputBytes)
+        throw std::runtime_error(std::string(category) + ": input exceeds harness byte budget");
+    if (data == nullptr && size != 0)
+        throw std::runtime_error(std::string(category) + ": null input with nonzero size");
+    const std::string_view input(size == 0 ? "" : reinterpret_cast<const char*>(data), size);
+    const Seed seed{std::string(category), "input", std::string(category), {}};
+    const std::string first = check(seed, input);
+    const std::string second = check(seed, input);
+    if (first != second)
+        throw std::runtime_error(std::string(category) + ": consecutive classifications or bounded results differ");
+    if (first.size() > k_maxResultBytes)
+        throw std::runtime_error(std::string(category) + ": classification exceeded its fixed byte budget");
+}
+
+} // namespace
+
+void CheckLexer(const std::uint8_t* data, std::size_t size)
+{
+    CheckRaw("lexer", data, size, CheckLexerOnce);
+}
+
+void CheckParser(const std::uint8_t* data, std::size_t size)
+{
+    CheckRaw("parser", data, size, CheckParserOnce);
+}
+
+void CheckMarshal(const std::uint8_t* data, std::size_t size)
+{
+    CheckRaw("marshal", data, size, CheckMarshalOnce);
 }
 
 void CheckFailingCanonicalWriter()

@@ -1,0 +1,23 @@
+[package]
+name = "tlps-fuzz"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+libfuzzer-sys = "=0.4.10"
+tlps = { path = ".." }
+
+[[bin]]
+name = "lexer"
+path = "src/lexer.rs"
+
+[[bin]]
+name = "parser"
+path = "src/parser.rs"
+
+[[bin]]
+name = "marshal"
+path = "src/marshal.rs"
+
+[workspace]

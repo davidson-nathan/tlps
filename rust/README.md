@@ -75,12 +75,19 @@ should branch on the structured fields.
 
 The Rust specification runner reads the shared `tests/fixtures/spec/` files
 directly. It checks valid semantic records, invalid diagnostic fields,
-canonical bytes and idempotence, and case-local resource limits. The ordinary
-Cargo test target also replays every seed in `tests/fixtures/fuzz/` through the
-lexer, parser/validator, and canonical-number paths.
+canonical bytes and idempotence, and case-local resource limits. The
+`seed_regression` Cargo test target runs every seed in `tests/fixtures/fuzz/`
+through the lexer, parser/validator, and canonical-number paths and checks that
+repeated runs agree.
+
+Coverage-guided fuzz targets for those paths are maintained in the separate
+`rust/fuzz/` package and do not add dependencies to the published `tlps` crate.
+Run them with `make fuzz-rust` or see the [Rust fuzz guide](fuzz/README.md).
+The targets build on stable Rust; coverage-guided instrumentation and sanitizer
+support may require nightly.
 
 Examples are in `rust/examples/`; their exact stdout is recorded in matching
-`.stdout` files and checked by the API test suite.
+`.stdout` files and checked by `tests/integration/examples.rs`.
 
 ```sh
 cargo check --manifest-path rust/Cargo.toml --all-targets
@@ -89,8 +96,6 @@ make build-rust
 make test-rust
 ```
 
-The crate targets Rust 2021 with a declared minimum compiler of 1.75. The
-workspace verification record lists the compiler, Cargo, fixture/corpus
-inventory, commands, and available safety tools.
+The crate targets Rust 2021 with a declared minimum compiler of 1.75.
 
-Last reviewed: 2026-12-13
+Last reviewed: 2026-12-19

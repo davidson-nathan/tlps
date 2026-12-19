@@ -3,6 +3,7 @@ name = "tlps"
 version = "0.3.0"
 edition = "2021"
 rust-version = "1.75"
+exclude = ["fuzz"]
 description = "Independent Rust implementation of the TLPS data format"
 license = "BSD-3-Clause"
 
@@ -15,17 +16,21 @@ path = "src/lib.rs"
 result_large_err = "allow"
 
 [[test]]
-name = "shared_spec"
+name = "spec"
 path = "tests/spec/runner.rs"
 
 [[test]]
-name = "corpus_replay"
-path = "tests/corpus_replay.rs"
+name = "seed_regression"
+path = "tests/seed_regression.rs"
 
 [[test]]
 name = "api"
-path = "tests/api.rs"
+path = "tests/integration/api.rs"
 
 [[test]]
-name = "fuzz_harness"
-path = "fuzz/harness.rs"
+name = "examples"
+path = "tests/integration/examples.rs"
+
+[[test]]
+name = "input_robustness"
+path = "tests/integration/input_robustness.rs"

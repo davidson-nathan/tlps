@@ -85,7 +85,9 @@ as tests. Tests independently exercise each implementation's behavior, using
 the shared fixtures under `tests/fixtures/spec/` where supported. The C ABI,
 supported headers, ownership rules, and compatibility guarantees are
 documented in [`docs/c-abi.md`](docs/c-abi.md). See the C and C++ implementation
-READMEs for their test organization.
+READMEs for their test organization. The five test categories, shared fixtures,
+seed regression, and engine-driven fuzz targets are described in the
+[testing guide](docs/testing.md).
 
 ---
 
@@ -485,4 +487,4 @@ Creates an encoder that writes to an output stream.
 
 ---
 
-Last reviewed: 2026-12-13
+Last reviewed: 2026-12-19

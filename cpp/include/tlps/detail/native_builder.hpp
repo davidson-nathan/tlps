@@ -17,15 +17,23 @@ struct NativeType
     std::vector<NativeType> arguments;
 };
 
+struct NativeEntry;
+
 struct NativeValue
 {
     ValueKind kind = ValueKind::Null;
     bool boolean = false;
     std::string text;
     std::vector<NativeValue> children;
-    std::vector<std::pair<std::string, NativeValue>> entries;
+    std::vector<NativeEntry> entries;
     std::string structName;
     std::string unionDiscriminator;
+};
+
+struct NativeEntry
+{
+    std::string first;
+    NativeValue second;
 };
 
 struct NativeField

@@ -1441,9 +1441,9 @@ void Run(const Fixture& fixture, const std::string& category)
         const auto actual = parsed.Value().Canonical();
         if (!actual || actual.Value() != expected)
             throw std::runtime_error("canonical output mismatch for " + fixture.stem);
-        const auto replayed = tlps::Parse(actual.Value());
-        if (!replayed || !replayed.Value().Canonical() || replayed.Value().Canonical().Value() != expected)
-            throw std::runtime_error("canonical replay failed for " + fixture.stem);
+        const auto reparsed = tlps::Parse(actual.Value());
+        if (!reparsed || !reparsed.Value().Canonical() || reparsed.Value().Canonical().Value() != expected)
+            throw std::runtime_error("canonical reparse failed for " + fixture.stem);
     }
 }
 

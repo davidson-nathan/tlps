@@ -1,16 +1,16 @@
-#include "fuzz.h"
+#include "harness.h"
 
 #include "lexer/lexer.h"
 
 #include <stdint.h>
 #include <string.h>
 
-Tlps_Status tlps_fuzz_lexer_run(Tlps_ByteView input, Tlps_FuzzObservation *out_observation)
+Tlps_Status tlps_fuzz_lexer_run(Tlps_ByteView input, Tlps_FuzzObservation* out_observation)
 {
     Tlps_Limits limits = {0};
     Tlps_Lexer lexer = {0};
-    const Tlps_TokenStream *tokens = NULL;
-    Tlps_DiagnosticList *diagnostics = NULL;
+    const Tlps_TokenStream* tokens = NULL;
+    Tlps_DiagnosticList* diagnostics = NULL;
     Tlps_Status status = TLPS_STATUS_INTERNAL_ERROR;
 
     if (out_observation == NULL)
@@ -56,26 +56,20 @@ Tlps_Status tlps_fuzz_lexer_run(Tlps_ByteView input, Tlps_FuzzObservation *out_o
         out_observation->classification = TLPS_FUZZ_FAILURE;
         goto cleanup;
     }
-    if (((uint64_t)out_observation->input_length >
-             out_observation->budget.max_input_bytes &&
-         out_observation->status != TLPS_STATUS_LIMIT_EXCEEDED) ||
-        ((uint64_t)out_observation->input_length <=
-             out_observation->budget.max_input_bytes &&
-         (uint64_t)out_observation->token_count >
-             out_observation->budget.max_tokens))
+    if (((uint64_t)out_observation->input_length > out_observation->budget.max_input_bytes
+         && out_observation->status != TLPS_STATUS_LIMIT_EXCEEDED)
+        || ((uint64_t)out_observation->input_length <= out_observation->budget.max_input_bytes
+            && (uint64_t)out_observation->token_count > out_observation->budget.max_tokens))
     {
         out_observation->status = TLPS_STATUS_INTERNAL_ERROR;
         out_observation->classification = TLPS_FUZZ_FAILURE;
         goto cleanup;
     }
-    out_observation->classification = tlps_fuzz_classify(
-        out_observation->status, out_observation->diagnostic_count);
-    out_observation->expected_error =
-        out_observation->classification == TLPS_FUZZ_EXPECTED_ERROR ? TLPS_TRUE
-                                                                    : TLPS_FALSE;
-    out_observation->budget_exceeded =
-        out_observation->classification == TLPS_FUZZ_BUDGET_EXCEEDED ? TLPS_TRUE
-                                                                      : TLPS_FALSE;
+    out_observation->classification = tlps_fuzz_classify(out_observation->status, out_observation->diagnostic_count);
+    out_observation->expected_error
+        = out_observation->classification == TLPS_FUZZ_EXPECTED_ERROR ? TLPS_TRUE : TLPS_FALSE;
+    out_observation->budget_exceeded
+        = out_observation->classification == TLPS_FUZZ_BUDGET_EXCEEDED ? TLPS_TRUE : TLPS_FALSE;
 
 cleanup:
     Tlps_Lexer_Destroy(&lexer);

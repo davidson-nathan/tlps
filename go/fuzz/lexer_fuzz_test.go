@@ -13,7 +13,7 @@ func FuzzLexer(f *testing.F) {
 		f.Add(seed.data)
 	}
 	f.Fuzz(func(t *testing.T, input string) {
-		if err := replayLexerSeed(input); err != nil {
+		if err := checkLexer(input); err != nil {
 			t.Fatal(err)
 		}
 	})

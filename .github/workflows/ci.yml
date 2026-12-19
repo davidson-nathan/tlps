@@ -61,3 +61,39 @@ jobs:
           else
             echo 'go-staticcheck unavailable, optional analysis skipped'
           fi
+
+  fuzz-smoke:
+    name: Fuzz smoke
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.21'
+          cache: true
+          cache-dependency-path: go/go.mod
+
+      - name: Fuzz Go targets
+        run: make fuzz-go FUZZ_SECONDS=10
+
+      - name: Fuzz C and C++ targets when Clang is available
+        run: |
+          if command -v clang >/dev/null 2>&1 && command -v clang++ >/dev/null 2>&1; then
+            make fuzz-c fuzz-cpp FUZZ_SECONDS=10
+          else
+            echo 'clang or clang++ unavailable, fuzz smoke skipped'
+          fi
+
+      - name: Fuzz Rust targets when the package builds
+        run: |
+          if ! command -v clang >/dev/null 2>&1 || ! command -v clang++ >/dev/null 2>&1; then
+            echo 'clang or clang++ unavailable, fuzz smoke skipped'
+          elif CC=clang CXX=clang++ cargo build --release --manifest-path rust/fuzz/Cargo.toml; then
+            make fuzz-rust FUZZ_SECONDS=10
+          else
+            echo 'Rust fuzz package could not be built, fuzz smoke skipped'
+          fi
+

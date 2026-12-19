@@ -4,7 +4,7 @@ import (
 	"testing"
 )
 
-func FuzzParseLimitsAndReferences(f *testing.F) {
+func FuzzParser(f *testing.F) {
 	seeds, err := readCorpus(parserCorpusDir)
 	if err != nil {
 		f.Fatal(err)
@@ -13,7 +13,7 @@ func FuzzParseLimitsAndReferences(f *testing.F) {
 		f.Add(seed.data)
 	}
 	f.Fuzz(func(t *testing.T, input string) {
-		if err := replayParserSeed(input); err != nil {
+		if err := checkParser(input); err != nil {
 			t.Fatal(err)
 		}
 	})

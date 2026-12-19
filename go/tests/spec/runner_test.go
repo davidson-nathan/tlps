@@ -357,7 +357,7 @@ func TestDiscoverRejectsUnsupportedOrNonFileCompanions(t *testing.T) {
 	}
 }
 
-func TestCanonicalReplayComparesTypedAndOriginMetadata(t *testing.T) {
+func TestCanonicalReparseComparesTypedAndOriginMetadata(t *testing.T) {
 	withReference, err := tlps.Parse([]byte("const base = 1; const copy = base;"))
 	if err != nil {
 		t.Fatal(err)

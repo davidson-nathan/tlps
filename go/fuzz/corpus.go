@@ -8,6 +8,12 @@ import (
 	"strings"
 )
 
+const (
+	lexerCorpusDir   = "../../tests/fixtures/fuzz/lexer"
+	parserCorpusDir  = "../../tests/fixtures/fuzz/parser"
+	marshalCorpusDir = "../../tests/fixtures/fuzz/marshal"
+)
+
 type corpusSeed struct {
 	name string
 	data string

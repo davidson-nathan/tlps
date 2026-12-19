@@ -15,8 +15,14 @@ coverage.html
 # Native build directories
 /c/build/
 /c/build-sanitize/
+/c/build-fuzz/
 /cpp/build/
+/cpp/build-fuzz/
+/fuzz-work/
 /rust/target/
+/rust/fuzz/target/
+/rust/fuzz/corpus/
+/rust/fuzz/artifacts/
 
 # Dependency directories
 vendor/

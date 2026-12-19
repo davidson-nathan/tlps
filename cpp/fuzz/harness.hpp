@@ -1,7 +1,9 @@
-#ifndef TLPS_CPP_FUZZ_REPLAY_HPP
-#define TLPS_CPP_FUZZ_REPLAY_HPP
+#ifndef TLPS_CPP_FUZZ_HARNESS_HPP
+#define TLPS_CPP_FUZZ_HARNESS_HPP
 
 #include <filesystem>
+#include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -18,7 +20,9 @@ struct Seed
 };
 
 std::vector<Seed> DiscoverSeeds(const std::filesystem::path& root);
-std::string Replay(const Seed& seed);
+void CheckLexer(const std::uint8_t* data, std::size_t size);
+void CheckParser(const std::uint8_t* data, std::size_t size);
+void CheckMarshal(const std::uint8_t* data, std::size_t size);
 void CheckFailingCanonicalWriter();
 void CheckDiscoverySelfTests();
 

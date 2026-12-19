@@ -81,11 +81,11 @@ install(FILES ../LICENSE README.md ../docs/tlps-language-specification.md
 set_target_properties(tlps_cpp PROPERTIES CXX_EXTENSIONS OFF)
 tlps_cpp_enable_warnings(tlps_cpp)
 
-add_executable(tlps_cpp_api_test tests/api/api_test.cpp)
-target_link_libraries(tlps_cpp_api_test PRIVATE tlps_cpp)
-add_test(NAME tlps_cpp_api_boundary COMMAND tlps_cpp_api_test)
-add_test(NAME tlps_cpp_source_boundary
-    COMMAND ${CMAKE_COMMAND} -DCPP_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/api/check_boundary.cmake)
+add_executable(tlps_cpp_integration_public_api tests/integration/public_api_test.cpp)
+target_link_libraries(tlps_cpp_integration_public_api PRIVATE tlps_cpp)
+add_test(NAME tlps_cpp_integration_public_api COMMAND tlps_cpp_integration_public_api)
+add_test(NAME tlps_cpp_integration_source_boundary
+    COMMAND ${CMAKE_COMMAND} -DCPP_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/check_boundary.cmake)
 
 add_executable(tlps_cpp_unit_result tests/unit/result_test.cpp)
 target_link_libraries(tlps_cpp_unit_result PRIVATE tlps_cpp)
@@ -98,7 +98,7 @@ add_test(NAME tlps_cpp_unit_diagnostic COMMAND tlps_cpp_unit_diagnostic)
 add_executable(tlps_cpp_unit_budget tests/unit/budget_test.cpp)
 target_link_libraries(tlps_cpp_unit_budget PRIVATE tlps_cpp)
 target_include_directories(tlps_cpp_unit_budget PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-add_test(NAME tlps_cpp_unit_limits COMMAND tlps_cpp_unit_budget)
+add_test(NAME tlps_cpp_unit_budget COMMAND tlps_cpp_unit_budget)
 
 add_executable(tlps_cpp_unit_number tests/unit/number_test.cpp)
 target_link_libraries(tlps_cpp_unit_number PRIVATE tlps_cpp)
@@ -106,8 +106,7 @@ add_test(NAME tlps_cpp_unit_number COMMAND tlps_cpp_unit_number)
 
 add_executable(tlps_cpp_unit_document tests/unit/document_test.cpp)
 target_link_libraries(tlps_cpp_unit_document PRIVATE tlps_cpp)
-add_test(NAME tlps_cpp_api_views COMMAND tlps_cpp_unit_document)
-add_test(NAME tlps_cpp_unit_canonical COMMAND tlps_cpp_unit_document)
+add_test(NAME tlps_cpp_unit_document COMMAND tlps_cpp_unit_document)
 
 add_executable(tlps_cpp_unit_lexer tests/unit/lexer_test.cpp)
 target_link_libraries(tlps_cpp_unit_lexer PRIVATE tlps_cpp)
@@ -131,15 +130,12 @@ add_test(NAME tlps_cpp_unit_ast COMMAND tlps_cpp_unit_ast)
 
 add_executable(tlps_cpp_unit_resolver tests/unit/resolver_test.cpp)
 target_link_libraries(tlps_cpp_unit_resolver PRIVATE tlps_cpp)
-add_test(NAME tlps_cpp_unit_resolve COMMAND tlps_cpp_unit_resolver)
-add_test(NAME tlps_cpp_unit_validate COMMAND tlps_cpp_unit_resolver)
+add_test(NAME tlps_cpp_unit_resolver COMMAND tlps_cpp_unit_resolver)
 
 add_executable(tlps_cpp_unit_convert tests/unit/convert_test.cpp)
 target_link_libraries(tlps_cpp_unit_convert PRIVATE tlps_cpp)
 target_include_directories(tlps_cpp_unit_convert PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 add_test(NAME tlps_cpp_unit_convert COMMAND tlps_cpp_unit_convert)
-add_test(NAME tlps_cpp_unit_traits COMMAND tlps_cpp_unit_convert)
-add_test(NAME tlps_cpp_unit_to_value COMMAND tlps_cpp_unit_convert)
 
 function(add_tlps_cpp_example name)
     add_executable(tlps_cpp_example_${name} examples/${name}.cpp)
@@ -154,19 +150,19 @@ add_tlps_cpp_example(limits)
 add_tlps_cpp_example(diagnostics)
 add_tlps_cpp_example(canonical)
 
-add_executable(tlps_cpp_fuzz_replay
-    fuzz/replay.cpp
-    fuzz/replay_main.cpp
+add_executable(tlps_cpp_seed_regression
+    fuzz/harness.cpp
+    tests/seed_regression/runner.cpp
 )
-target_link_libraries(tlps_cpp_fuzz_replay PRIVATE tlps_cpp)
-target_include_directories(tlps_cpp_fuzz_replay PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-add_test(NAME tlps_cpp_fuzz_replay
-    COMMAND tlps_cpp_fuzz_replay ${CMAKE_CURRENT_SOURCE_DIR}/../tests/fixtures/fuzz)
-add_test(NAME tlps_cpp_fuzz_replay_selftest COMMAND tlps_cpp_fuzz_replay --selftest)
+target_link_libraries(tlps_cpp_seed_regression PRIVATE tlps_cpp)
+target_include_directories(tlps_cpp_seed_regression PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+add_test(NAME tlps_cpp_seed_regression
+    COMMAND tlps_cpp_seed_regression ${CMAKE_CURRENT_SOURCE_DIR}/../tests/fixtures/fuzz)
+add_test(NAME tlps_cpp_seed_regression_selftest COMMAND tlps_cpp_seed_regression --selftest)
 
 set_tests_properties(
-    tlps_cpp_fuzz_replay
-    tlps_cpp_fuzz_replay_selftest
+    tlps_cpp_seed_regression
+    tlps_cpp_seed_regression_selftest
     PROPERTIES TIMEOUT 60
 )
 

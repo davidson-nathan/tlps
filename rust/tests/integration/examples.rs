@@ -1,7 +1,7 @@
-#[path = "../examples/basic.rs"]
+#[path = "../../examples/basic.rs"]
 #[allow(dead_code)]
 mod basic;
-#[path = "../examples/exact_numbers.rs"]
+#[path = "../../examples/exact_numbers.rs"]
 #[allow(dead_code)]
 mod exact_numbers;
 
@@ -9,10 +9,10 @@ mod exact_numbers;
 fn examples_match_checked_stdout_exactly() {
     assert_eq!(
         format!("{}\n", basic::output().unwrap()),
-        include_str!("../examples/basic.stdout")
+        include_str!("../../examples/basic.stdout")
     );
     assert_eq!(
         format!("{}\n", exact_numbers::output().unwrap()),
-        include_str!("../examples/exact_numbers.stdout")
+        include_str!("../../examples/exact_numbers.stdout")
     );
 }

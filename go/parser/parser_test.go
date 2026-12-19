@@ -397,7 +397,7 @@ func TestParseSharedValidFixtures(t *testing.T) {
 	}
 }
 
-func TestParseFuzzParserSeeds(t *testing.T) {
+func TestParseSeedCorpus(t *testing.T) {
 	dir := fixtureDir(t, "tests/fixtures/fuzz/parser")
 	entries, err := os.ReadDir(dir)
 	if err != nil {

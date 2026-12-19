@@ -10,7 +10,15 @@ import (
 	"github.com/nathansandev/tlps/go/lexer"
 )
 
-func scanCorpusSeed(input string) ([]lexer.Token, error) {
+type fuzzNestedLeaf struct {
+	Value float64 `tlps:"value"`
+}
+
+type fuzzNestedConfig struct {
+	Nested map[string]fuzzNestedLeaf `tlps:"nested"`
+}
+
+func scanInput(input string) ([]lexer.Token, error) {
 	if len(input) > 4096 {
 		return nil, nil
 	}
@@ -23,55 +31,55 @@ func scanCorpusSeed(input string) ([]lexer.Token, error) {
 			return tokens, nil
 		}
 	}
-	return nil, fmt.Errorf("lexer did not reach EOF within replay budget")
+	return nil, fmt.Errorf("lexer did not reach EOF within scan budget")
 }
 
-func replayLexerSeed(input string) error {
-	first, err := scanCorpusSeed(input)
+func checkLexer(input string) error {
+	first, err := scanInput(input)
 	if err != nil {
 		return err
 	}
 	if first == nil {
 		return nil
 	}
-	second, err := scanCorpusSeed(input)
+	second, err := scanInput(input)
 	if err != nil {
 		return err
 	}
 	if !reflect.DeepEqual(first, second) {
-		return fmt.Errorf("lexer replay is not deterministic")
+		return fmt.Errorf("lexer scan is not deterministic")
 	}
 	if !bytes.Equal(lexer.Reconstruct(first), []byte(input)) {
-		return fmt.Errorf("lexer replay did not preserve source bytes")
+		return fmt.Errorf("lexer scan did not preserve source bytes")
 	}
 	return nil
 }
 
-func replayParserSeed(input string) error {
+func checkParser(input string) error {
 	limits := fuzzSmokeLimits()
 	first, firstErr := tlps.ParseWithLimits([]byte(input), limits)
 	second, secondErr := tlps.ParseWithLimits([]byte(input), limits)
 	if (firstErr == nil) != (secondErr == nil) {
-		return fmt.Errorf("parser replay changed success status")
+		return fmt.Errorf("parser check changed success status")
 	}
 	if firstErr != nil {
 		if first != nil || second != nil {
-			return fmt.Errorf("parser replay published a document with an error")
+			return fmt.Errorf("parser check published a document with an error")
 		}
 		if diagnosticFingerprint(firstErr) != diagnosticFingerprint(secondErr) {
-			return fmt.Errorf("parser replay changed its expected error")
+			return fmt.Errorf("parser check changed its expected error")
 		}
 		return nil
 	}
 	if first == nil || second == nil {
-		return fmt.Errorf("parser replay published a nil document")
+		return fmt.Errorf("parser check published a nil document")
 	}
 	boundaryLimits := limits
 	boundaryLimits.MaxInputBytes = int64(len([]byte(input)))
 	boundaryLimits.MaxTokens = len(lexer.Scan([]byte(input)))
 	boundary, err := tlps.ParseWithLimits([]byte(input), boundaryLimits)
 	if err != nil || boundary == nil {
-		return fmt.Errorf("parser replay failed at exact input/token boundary: %v", err)
+		return fmt.Errorf("parser check failed at exact input/token boundary: %v", err)
 	}
 	firstBytes, err := first.Marshal()
 	if err != nil {
@@ -82,15 +90,15 @@ func replayParserSeed(input string) error {
 		return fmt.Errorf("marshal repeated corpus document: %w", err)
 	}
 	if !bytes.Equal(firstBytes, secondBytes) || !first.Equal(second) {
-		return fmt.Errorf("parser replay changed document encoding or typed value")
+		return fmt.Errorf("parser check changed document encoding or typed value")
 	}
 	reparsed, err := tlps.ParseWithLimits(firstBytes, limits)
 	if err != nil {
-		return fmt.Errorf("successful parser replay produced unparseable output: %w", err)
+		return fmt.Errorf("successful parser check produced unparseable output: %w", err)
 	}
 	reparsedBytes, err := reparsed.Marshal()
 	if err != nil || !bytes.Equal(firstBytes, reparsedBytes) || !first.Equal(reparsed) {
-		return fmt.Errorf("parser replay output is not byte-idempotent")
+		return fmt.Errorf("parser check output is not byte-idempotent")
 	}
 
 	var genericFirst map[string]any
@@ -98,25 +106,25 @@ func replayParserSeed(input string) error {
 	firstDecodeErr := first.Decode(&genericFirst)
 	secondDecodeErr := second.Decode(&genericSecond)
 	if (firstDecodeErr == nil) != (secondDecodeErr == nil) {
-		return fmt.Errorf("parser replay changed conversion success status")
+		return fmt.Errorf("parser check changed conversion success status")
 	}
 	if firstDecodeErr != nil && diagnosticFingerprint(firstDecodeErr) != diagnosticFingerprint(secondDecodeErr) {
-		return fmt.Errorf("parser replay changed its expected conversion error")
+		return fmt.Errorf("parser check changed its expected conversion error")
 	}
 	var typedFirst fuzzNestedConfig
 	var typedSecond fuzzNestedConfig
 	firstTypedErr := first.Decode(&typedFirst)
 	secondTypedErr := second.Decode(&typedSecond)
 	if (firstTypedErr == nil) != (secondTypedErr == nil) {
-		return fmt.Errorf("parser replay changed typed conversion success status")
+		return fmt.Errorf("parser check changed typed conversion success status")
 	}
 	if firstTypedErr != nil && diagnosticFingerprint(firstTypedErr) != diagnosticFingerprint(secondTypedErr) {
-		return fmt.Errorf("parser replay changed its expected typed conversion error")
+		return fmt.Errorf("parser check changed its expected typed conversion error")
 	}
 	return nil
 }
 
-func replayMarshalSeed(number string) error {
+func checkMarshal(number string) error {
 	if len(number) > 4096 {
 		return nil
 	}
@@ -126,23 +134,23 @@ func replayMarshalSeed(number string) error {
 	first, firstErr := tlps.Marshal(value)
 	second, secondErr := tlps.Marshal(value)
 	if (firstErr == nil) != (secondErr == nil) {
-		return fmt.Errorf("marshal replay changed success status")
+		return fmt.Errorf("marshal check changed success status")
 	}
 	if firstErr != nil {
 		if diagnosticFingerprint(firstErr) != diagnosticFingerprint(secondErr) {
-			return fmt.Errorf("marshal replay changed its expected error")
+			return fmt.Errorf("marshal check changed its expected error")
 		}
 		return nil
 	}
 	if !bytes.Equal(first, second) {
-		return fmt.Errorf("marshal replay is not byte-deterministic")
+		return fmt.Errorf("marshal check is not byte-deterministic")
 	}
 	limits := fuzzSmokeLimits()
 	limits.MaxInputBytes = int64(len(first))
 	limits.MaxTokens = len(lexer.Scan(first))
 	document, err := tlps.ParseWithLimits(first, limits)
 	if err != nil {
-		return fmt.Errorf("successful marshal replay produced unparseable output: %w", err)
+		return fmt.Errorf("successful marshal check produced unparseable output: %w", err)
 	}
 	reencoded, err := document.Marshal()
 	if err != nil {

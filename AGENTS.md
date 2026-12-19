@@ -90,8 +90,9 @@ after all implementation edits are complete, never between edits.
 - Place shared-behavior tests in the matching implementation test file, not in a new feature-only test file.
 - Put shared specification fixtures under `tests/fixtures/spec/valid/`, `tests/fixtures/spec/invalid/`, `tests/fixtures/spec/canonical/`, and `tests/fixtures/spec/limits/`.
 - Put native specification test runners under each implementation's test tree: `c/tests/spec/`, `cpp/tests/spec/`, `rust/tests/spec/`, and `go/tests/spec/`.
-- Put the shared fuzz corpus under `tests/fixtures/fuzz/lexer/`, `tests/fixtures/fuzz/parser/`, and `tests/fixtures/fuzz/marshal/`. Parser seeds include semantic-validation cases. Keep native fuzz harnesses under `c/fuzz/`, `cpp/fuzz/`, `rust/fuzz/`, and `go/fuzz/`.
+- Put the shared seed corpus under `tests/fixtures/fuzz/lexer/`, `tests/fixtures/fuzz/parser/`, and `tests/fixtures/fuzz/marshal/`. Parser seeds include semantic-validation cases. Deterministic tests over these fixed inputs are seed regression, not fuzzing. Engine-driven fuzz targets exist for Go, C, C++, and Rust.
 - Use `testdata/` only for implementation-local fixtures. It is not the shared specification or fuzz-corpus location.
+- See [`docs/testing.md`](docs/testing.md) for the five test categories, runner ownership, and current fuzz commands and support.
 
 ### Static analysis
 
@@ -128,6 +129,7 @@ The repository has two distinct layers: **project source** (varies per project) 
 │       └── marshal/
 ├── bindings/               # Future secondary-language bindings over the C ABI
 ├── docs/                   # Normative and public documentation
+│   └── testing.md          # Test categories, fixtures, and fuzz targets
 ├── Makefile                # Root implementation orchestration
 ├── README.md               # Repository documentation
 └── LICENSE                 # BSD 3-Clause
@@ -360,4 +362,4 @@ Create an issue file in `dev/issues/` if it meets any of these criteria:
 
 Remember: This is a living document. Update it when you discover new patterns or gotchas. Help future agents by documenting your findings.
 
-Last reviewed: 2026-09-03
+Last reviewed: 2026-12-19
