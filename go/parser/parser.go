@@ -19,9 +19,9 @@ type Parser struct {
 	diagnostics          []Diagnostic
 	diagnosticLimit      int
 	diagnosticsTruncated bool
-	nodeCount             int
-	nodeBudget            int
-	stopped                bool
+	nodeCount            int
+	nodeBudget           int
+	stopped              bool
 }
 
 // Parse scans src and returns a complete CST. The tree always reconstructs
@@ -54,7 +54,7 @@ func parseTokensWithDiagnosticLimit(src []byte, tokens []lexer.Token, maxDiagnos
 		tokens = lexer.Scan(src)
 	}
 	p := &Parser{
-		src:              src,
+		src:             src,
 		tokens:          tokens,
 		diagnosticLimit: maxDiagnostics,
 		nodeBudget:      nodeBudgetFor(src, tokens),

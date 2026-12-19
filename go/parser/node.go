@@ -18,11 +18,11 @@ type NodeKind uint16
 
 const (
 	// Leaf and recovery kinds.
-	KindError NodeKind = iota // retained unexpected or scanner-error leaf/group
-	KindMissing               // zero-width synthetic expected token
-	KindToken                 // significant non-trivia scanner token
-	KindTrivia                // whitespace or comment leaf
-	KindEOF                   // terminal EOF marker leaf
+	KindError   NodeKind = iota // retained unexpected or scanner-error leaf/group
+	KindMissing                 // zero-width synthetic expected token
+	KindToken                   // significant non-trivia scanner token
+	KindTrivia                  // whitespace or comment leaf
+	KindEOF                     // terminal EOF marker leaf
 
 	// Document and declarations.
 	KindDocument

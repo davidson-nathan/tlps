@@ -30,42 +30,42 @@ const (
 type DiagnosticKind string
 
 const (
-	DiagMalformed             DiagnosticKind = "malformed"
-	DiagDuplicateDeclaration DiagnosticKind = "duplicate-declaration"
-	DiagNameConflict         DiagnosticKind = "name-conflict"
-	DiagUnknownName          DiagnosticKind = "unknown-name"
-	DiagUnknownType          DiagnosticKind = "unknown-type"
-	DiagUnknownStruct        DiagnosticKind = "unknown-struct"
-	DiagDuplicateField       DiagnosticKind = "duplicate-field"
-	DiagUnknownField         DiagnosticKind = "unknown-field"
-	DiagMissingField         DiagnosticKind = "missing-required-field"
-	DiagDuplicateKey         DiagnosticKind = "duplicate-key"
-	DiagDuplicateBranch      DiagnosticKind = "duplicate-union-branch"
-	DiagInvalidOptional      DiagnosticKind = "invalid-optional"
-	DiagInvalidEnum          DiagnosticKind = "invalid-enum"
-	DiagInvalidDiscriminator DiagnosticKind = "invalid-discriminator"
-	DiagUnknownDiscriminator DiagnosticKind = "unknown-discriminator"
-	DiagDiscriminatorMismatch DiagnosticKind = "discriminator-mismatch"
-	DiagUnionNoMatch         DiagnosticKind = "union-no-match"
-	DiagAmbiguousUnion       DiagnosticKind = "ambiguous-union"
-	DiagTypeMismatch         DiagnosticKind = "type-mismatch"
-	DiagNumericRange         DiagnosticKind = "numeric-range"
-	DiagEmptyInference       DiagnosticKind = "empty-inference"
-	DiagUnguardedRecursion   DiagnosticKind = "unguarded-recursion"
-	DiagInvalidDefault       DiagnosticKind = "invalid-default"
-	DiagLimit                DiagnosticKind = "limit"
-	DiagTypeArity            DiagnosticKind = "type-arity"
-	DiagInvalidNumber        DiagnosticKind = "invalid-number"
-	DiagReservedName         DiagnosticKind = "reserved-name"
+	DiagMalformed              DiagnosticKind = "malformed"
+	DiagDuplicateDeclaration   DiagnosticKind = "duplicate-declaration"
+	DiagNameConflict           DiagnosticKind = "name-conflict"
+	DiagUnknownName            DiagnosticKind = "unknown-name"
+	DiagUnknownType            DiagnosticKind = "unknown-type"
+	DiagUnknownStruct          DiagnosticKind = "unknown-struct"
+	DiagDuplicateField         DiagnosticKind = "duplicate-field"
+	DiagUnknownField           DiagnosticKind = "unknown-field"
+	DiagMissingField           DiagnosticKind = "missing-required-field"
+	DiagDuplicateKey           DiagnosticKind = "duplicate-key"
+	DiagDuplicateBranch        DiagnosticKind = "duplicate-union-branch"
+	DiagInvalidOptional        DiagnosticKind = "invalid-optional"
+	DiagInvalidEnum            DiagnosticKind = "invalid-enum"
+	DiagInvalidDiscriminator   DiagnosticKind = "invalid-discriminator"
+	DiagUnknownDiscriminator   DiagnosticKind = "unknown-discriminator"
+	DiagDiscriminatorMismatch  DiagnosticKind = "discriminator-mismatch"
+	DiagUnionNoMatch           DiagnosticKind = "union-no-match"
+	DiagAmbiguousUnion         DiagnosticKind = "ambiguous-union"
+	DiagTypeMismatch           DiagnosticKind = "type-mismatch"
+	DiagNumericRange           DiagnosticKind = "numeric-range"
+	DiagEmptyInference         DiagnosticKind = "empty-inference"
+	DiagUnguardedRecursion     DiagnosticKind = "unguarded-recursion"
+	DiagInvalidDefault         DiagnosticKind = "invalid-default"
+	DiagLimit                  DiagnosticKind = "limit"
+	DiagTypeArity              DiagnosticKind = "type-arity"
+	DiagInvalidNumber          DiagnosticKind = "invalid-number"
+	DiagReservedName           DiagnosticKind = "reserved-name"
 	DiagInvalidOptionalDefault DiagnosticKind = "invalid-optional-default"
-	DiagDefaultTarget        DiagnosticKind = "default-target"
-	DiagDefaultNotFinal      DiagnosticKind = "default-not-final"
-	DiagDuplicateEnumMember  DiagnosticKind = "duplicate-enum-member"
-	DiagValidationLimit      DiagnosticKind = "validation-limit"
-	DiagUnionLimit           DiagnosticKind = "union-limit"
-	DiagReferenceLimit       DiagnosticKind = "reference-limit"
-	DiagTypeDepthLimit       DiagnosticKind = "type-depth-limit"
-	DiagDiagnosticTruncated  DiagnosticKind = "diagnostic-truncated"
+	DiagDefaultTarget          DiagnosticKind = "default-target"
+	DiagDefaultNotFinal        DiagnosticKind = "default-not-final"
+	DiagDuplicateEnumMember    DiagnosticKind = "duplicate-enum-member"
+	DiagValidationLimit        DiagnosticKind = "validation-limit"
+	DiagUnionLimit             DiagnosticKind = "union-limit"
+	DiagReferenceLimit         DiagnosticKind = "reference-limit"
+	DiagTypeDepthLimit         DiagnosticKind = "type-depth-limit"
+	DiagDiagnosticTruncated    DiagnosticKind = "diagnostic-truncated"
 )
 
 // RelatedSpan links a diagnostic to another source location, such as the
@@ -154,31 +154,81 @@ func DefaultLimits() Limits {
 
 func normalizeLimits(in Limits) Limits {
 	d := DefaultLimits()
-	if in.MaxDepth <= 0 { in.MaxDepth = d.MaxDepth }
-	if in.MaxTypeDepth <= 0 { in.MaxTypeDepth = d.MaxTypeDepth }
-	if in.MaxTypeNodes <= 0 { in.MaxTypeNodes = d.MaxTypeNodes }
-	if in.MaxDeclarations <= 0 { in.MaxDeclarations = d.MaxDeclarations }
-	if in.MaxIdentifierBytes <= 0 { in.MaxIdentifierBytes = d.MaxIdentifierBytes }
-	if in.MaxStructFields <= 0 { in.MaxStructFields = d.MaxStructFields }
-	if in.MaxMapEntries <= 0 { in.MaxMapEntries = d.MaxMapEntries }
-	if in.MaxArrayEntries <= 0 { in.MaxArrayEntries = d.MaxArrayEntries }
-	if in.MaxStringBytes <= 0 { in.MaxStringBytes = d.MaxStringBytes }
-	if in.MaxKeyBytes <= 0 { in.MaxKeyBytes = d.MaxKeyBytes }
-	if in.MaxValueNodes <= 0 { in.MaxValueNodes = d.MaxValueNodes }
-	if in.MaxEnumMembers <= 0 { in.MaxEnumMembers = d.MaxEnumMembers }
-	if in.MaxUnionBranches <= 0 { in.MaxUnionBranches = d.MaxUnionBranches }
-	if in.MaxTotalStructFields <= 0 { in.MaxTotalStructFields = d.MaxTotalStructFields }
-	if in.MaxTotalEnumMembers <= 0 { in.MaxTotalEnumMembers = d.MaxTotalEnumMembers }
-	if in.MaxTotalUnionBranches <= 0 { in.MaxTotalUnionBranches = d.MaxTotalUnionBranches }
-	if in.MaxTotalArrayEntries <= 0 { in.MaxTotalArrayEntries = d.MaxTotalArrayEntries }
-	if in.MaxTotalMapEntries <= 0 { in.MaxTotalMapEntries = d.MaxTotalMapEntries }
-	if in.MaxConstReferenceWork <= 0 { in.MaxConstReferenceWork = d.MaxConstReferenceWork }
-	if in.MaxValidationWork <= 0 { in.MaxValidationWork = d.MaxValidationWork }
-	if in.MaxUnionWork <= 0 { in.MaxUnionWork = d.MaxUnionWork }
-	if in.MaxDiagnostics <= 0 { in.MaxDiagnostics = d.MaxDiagnostics }
-	if in.MaxRelatedSpans <= 0 { in.MaxRelatedSpans = d.MaxRelatedSpans }
-	if in.MaxNumberDigits <= 0 { in.MaxNumberDigits = d.MaxNumberDigits }
-	if in.MaxNumberExponent <= 0 { in.MaxNumberExponent = d.MaxNumberExponent }
+	if in.MaxDepth <= 0 {
+		in.MaxDepth = d.MaxDepth
+	}
+	if in.MaxTypeDepth <= 0 {
+		in.MaxTypeDepth = d.MaxTypeDepth
+	}
+	if in.MaxTypeNodes <= 0 {
+		in.MaxTypeNodes = d.MaxTypeNodes
+	}
+	if in.MaxDeclarations <= 0 {
+		in.MaxDeclarations = d.MaxDeclarations
+	}
+	if in.MaxIdentifierBytes <= 0 {
+		in.MaxIdentifierBytes = d.MaxIdentifierBytes
+	}
+	if in.MaxStructFields <= 0 {
+		in.MaxStructFields = d.MaxStructFields
+	}
+	if in.MaxMapEntries <= 0 {
+		in.MaxMapEntries = d.MaxMapEntries
+	}
+	if in.MaxArrayEntries <= 0 {
+		in.MaxArrayEntries = d.MaxArrayEntries
+	}
+	if in.MaxStringBytes <= 0 {
+		in.MaxStringBytes = d.MaxStringBytes
+	}
+	if in.MaxKeyBytes <= 0 {
+		in.MaxKeyBytes = d.MaxKeyBytes
+	}
+	if in.MaxValueNodes <= 0 {
+		in.MaxValueNodes = d.MaxValueNodes
+	}
+	if in.MaxEnumMembers <= 0 {
+		in.MaxEnumMembers = d.MaxEnumMembers
+	}
+	if in.MaxUnionBranches <= 0 {
+		in.MaxUnionBranches = d.MaxUnionBranches
+	}
+	if in.MaxTotalStructFields <= 0 {
+		in.MaxTotalStructFields = d.MaxTotalStructFields
+	}
+	if in.MaxTotalEnumMembers <= 0 {
+		in.MaxTotalEnumMembers = d.MaxTotalEnumMembers
+	}
+	if in.MaxTotalUnionBranches <= 0 {
+		in.MaxTotalUnionBranches = d.MaxTotalUnionBranches
+	}
+	if in.MaxTotalArrayEntries <= 0 {
+		in.MaxTotalArrayEntries = d.MaxTotalArrayEntries
+	}
+	if in.MaxTotalMapEntries <= 0 {
+		in.MaxTotalMapEntries = d.MaxTotalMapEntries
+	}
+	if in.MaxConstReferenceWork <= 0 {
+		in.MaxConstReferenceWork = d.MaxConstReferenceWork
+	}
+	if in.MaxValidationWork <= 0 {
+		in.MaxValidationWork = d.MaxValidationWork
+	}
+	if in.MaxUnionWork <= 0 {
+		in.MaxUnionWork = d.MaxUnionWork
+	}
+	if in.MaxDiagnostics <= 0 {
+		in.MaxDiagnostics = d.MaxDiagnostics
+	}
+	if in.MaxRelatedSpans <= 0 {
+		in.MaxRelatedSpans = d.MaxRelatedSpans
+	}
+	if in.MaxNumberDigits <= 0 {
+		in.MaxNumberDigits = d.MaxNumberDigits
+	}
+	if in.MaxNumberExponent <= 0 {
+		in.MaxNumberExponent = d.MaxNumberExponent
+	}
 	return in
 }
 
@@ -186,29 +236,29 @@ func normalizeLimits(in Limits) Limits {
 type TypeKind string
 
 const (
-	TypeAny TypeKind = "any"
-	TypeNull TypeKind = "null"
-	TypeBool TypeKind = "bool"
-	TypeString TypeKind = "string"
-	TypeNumber TypeKind = "number"
-	TypeInt8 TypeKind = "int8"
-	TypeInt16 TypeKind = "int16"
-	TypeInt32 TypeKind = "int32"
-	TypeInt64 TypeKind = "int64"
-	TypeUint8 TypeKind = "uint8"
-	TypeUint16 TypeKind = "uint16"
-	TypeUint32 TypeKind = "uint32"
-	TypeUint64 TypeKind = "uint64"
-	TypeFloat32 TypeKind = "float32"
-	TypeFloat64 TypeKind = "float64"
-	TypeArray TypeKind = "array"
-	TypeMap TypeKind = "map"
-	TypeTuple TypeKind = "tuple"
+	TypeAny      TypeKind = "any"
+	TypeNull     TypeKind = "null"
+	TypeBool     TypeKind = "bool"
+	TypeString   TypeKind = "string"
+	TypeNumber   TypeKind = "number"
+	TypeInt8     TypeKind = "int8"
+	TypeInt16    TypeKind = "int16"
+	TypeInt32    TypeKind = "int32"
+	TypeInt64    TypeKind = "int64"
+	TypeUint8    TypeKind = "uint8"
+	TypeUint16   TypeKind = "uint16"
+	TypeUint32   TypeKind = "uint32"
+	TypeUint64   TypeKind = "uint64"
+	TypeFloat32  TypeKind = "float32"
+	TypeFloat64  TypeKind = "float64"
+	TypeArray    TypeKind = "array"
+	TypeMap      TypeKind = "map"
+	TypeTuple    TypeKind = "tuple"
 	TypeOptional TypeKind = "optional"
-	TypeAlias TypeKind = "alias"
-	TypeEnum TypeKind = "enum"
-	TypeStruct TypeKind = "struct"
-	TypeUnion TypeKind = "union"
+	TypeAlias    TypeKind = "alias"
+	TypeEnum     TypeKind = "enum"
+	TypeStruct   TypeKind = "struct"
+	TypeUnion    TypeKind = "union"
 )
 
 // TypeRecord is an independent semantic type graph.
@@ -230,15 +280,15 @@ type TypeRecord struct {
 
 // FieldRecord describes one struct field in declaration order.
 type FieldRecord struct {
-	Name          string
-	Span          lexer.Span
-	NameSpan      lexer.Span
-	Type          *TypeRecord
-	Default       *Value
-	Required      bool
-	Optional      bool
-	HasDefault    bool
-	ExplicitType  bool
+	Name         string
+	Span         lexer.Span
+	NameSpan     lexer.Span
+	Type         *TypeRecord
+	Default      *Value
+	Required     bool
+	Optional     bool
+	HasDefault   bool
+	ExplicitType bool
 }
 
 // StructRecord describes a resolved nominal struct.
@@ -268,11 +318,11 @@ type EnumRecord struct {
 type ValueCategory string
 
 const (
-	CategoryNull ValueCategory = "null"
-	CategoryBool ValueCategory = "bool"
+	CategoryNull   ValueCategory = "null"
+	CategoryBool   ValueCategory = "bool"
 	CategoryString ValueCategory = "string"
 	CategoryNumber ValueCategory = "number"
-	CategoryArray ValueCategory = "array"
+	CategoryArray  ValueCategory = "array"
 	CategoryObject ValueCategory = "object"
 )
 
@@ -281,7 +331,7 @@ type ValueState string
 
 const (
 	StateExplicit ValueState = "explicit"
-	StateDefault ValueState = "default"
+	StateDefault  ValueState = "default"
 	StateForced   ValueState = "forced"
 	StateExtra    ValueState = "extra"
 	StateAbsent   ValueState = "absent"
@@ -301,41 +351,41 @@ type Entry struct {
 
 // Value is a resolver-owned, deep-copyable semantic value record.
 type Value struct {
-	Category       ValueCategory
-	Span           lexer.Span
-	Pos            lexer.Position
-	RawNumber      string
-	String         string
-	RawString      string
-	Bool           bool
-	Type           *TypeRecord
-	DeclaredType   *TypeRecord
-	DynamicType    *TypeRecord
-	Children       []*Value
-	Entries        []*Entry
-	Keys           []string
-	QuotedKeys     map[string]bool
-	KeySpans       map[string]lexer.Span
-	StructName     string
-	EnumName       string
-	EnumMember     string
-	UnionBranch    string
-	UnionPath      []string
-	Discriminator  string
+	Category         ValueCategory
+	Span             lexer.Span
+	Pos              lexer.Position
+	RawNumber        string
+	String           string
+	RawString        string
+	Bool             bool
+	Type             *TypeRecord
+	DeclaredType     *TypeRecord
+	DynamicType      *TypeRecord
+	Children         []*Value
+	Entries          []*Entry
+	Keys             []string
+	QuotedKeys       map[string]bool
+	KeySpans         map[string]lexer.Span
+	StructName       string
+	EnumName         string
+	EnumMember       string
+	UnionBranch      string
+	UnionPath        []string
+	Discriminator    string
 	DiscriminatorPos lexer.Position
-	Forced         bool
-	Extra          bool
-	Absent         bool
-	AbsentFields   []string
-	SuppliedFields map[string]bool
-	DefaultFields  map[string]*Value
-	State          ValueState
-	Origin         string
-	Reference      string
-	ReferenceTarget *Value
-	Path           string
-	FloatBits      uint64
-	HasFloatBits   bool
+	Forced           bool
+	Extra            bool
+	Absent           bool
+	AbsentFields     []string
+	SuppliedFields   map[string]bool
+	DefaultFields    map[string]*Value
+	State            ValueState
+	Origin           string
+	Reference        string
+	ReferenceTarget  *Value
+	Path             string
+	FloatBits        uint64
+	HasFloatBits     bool
 }
 
 // Declaration is the ordered semantic declaration DTO.

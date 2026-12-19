@@ -167,13 +167,6 @@ The `dev/` tree below is the standardized development workflow. It is identical 
 - Use Mermaid for complex diagrams, ASCII for simple ones
 - Maximum information density — no filler words
 
-## Git Workflow (Read-Only)
-
-**Git Commands are FORBIDDEN**
-- Never execute ANY git write operations (`git add`, `git stash`, `git commit`, `git push`, `git pull`, `git merge`, `git rebase`, `git checkout`, `git branch`, `git reset`, `git fetch`, `git cherry-pick`, `git tag`, `git blame`, `git clean`, `git restore`, `git revert`, `git submodule`).
-- Provide instructions for manual execution only
-- All git read operations (status, log, diff, show, branch -l, etc.) are allowed
-
 ## Testing Patterns
 
 ### Test Structure

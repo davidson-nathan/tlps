@@ -281,12 +281,12 @@ func (m *converter) clone(v *valueRecord) (any, error) {
 // scans or parses source; all values passed to it come from a published
 // Document valueRecord graph.
 type documentDecoder struct {
-	input        string
-	limits       Limits
-	budget       *traversalBudget
-	converter    *converter
+	input         string
+	limits        Limits
+	budget        *traversalBudget
+	converter     *converter
 	fieldMapCache map[reflect.Type]map[string]int
-	currentPath  string
+	currentPath   string
 }
 
 func newDocumentDecoder(input string, limits Limits) *documentDecoder {

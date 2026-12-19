@@ -69,6 +69,15 @@ target_include_directories(tlps_cpp PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include>
 )
+install(TARGETS tlps_cpp
+    ARCHIVE DESTINATION lib
+    LIBRARY DESTINATION lib
+    RUNTIME DESTINATION bin
+)
+install(DIRECTORY include/tlps DESTINATION include)
+install(FILES ../LICENSE README.md ../docs/tlps-language-specification.md
+    DESTINATION share/doc/tlps-cpp
+)
 set_target_properties(tlps_cpp PROPERTIES CXX_EXTENSIONS OFF)
 tlps_cpp_enable_warnings(tlps_cpp)
 

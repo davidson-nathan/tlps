@@ -62,21 +62,21 @@ type semanticRecord struct {
 }
 
 type errorExpectation struct {
-	category string
-	code     string
-	severity string
-	phase    string
-	origin   string
-	offset   int
+	category  string
+	code      string
+	severity  string
+	phase     string
+	origin    string
+	offset    int
 	endOffset int
-	line     int
-	column   int
-	endLine  int
+	line      int
+	column    int
+	endLine   int
 	endColumn int
-	path     string
-	cause    string
-	related  string
-	fields   map[string]bool
+	path      string
+	cause     string
+	related   string
+	fields    map[string]bool
 }
 
 func discover(root string) ([]testCase, error) {
@@ -1073,31 +1073,31 @@ func matchesCause(err error, cause error, expected string) bool {
 	}
 	causes := map[string]error{
 		"ErrDuplicateStructDefinition": tlps.ErrDuplicateStructDefinition,
-		"ErrDuplicateField":           tlps.ErrDuplicateField,
-		"ErrUnknownField":             tlps.ErrUnknownField,
-		"ErrUnknownStruct":            tlps.ErrUnknownStruct,
-		"ErrStructConstConflict":      tlps.ErrStructConstConflict,
-		"ErrDuplicateKey":             tlps.ErrDuplicateKey,
-		"ErrDuplicateDeclaration":     tlps.ErrDuplicateDeclaration,
-		"ErrDuplicateEnumMember":      tlps.ErrDuplicateEnumMember,
-		"ErrUnknownType":              tlps.ErrUnknownType,
-		"ErrUnknownReference":         tlps.ErrUnknownReference,
-		"ErrTypeArity":                tlps.ErrTypeArity,
-		"ErrTypeDepth":                tlps.ErrTypeDepth,
-		"ErrTypeMismatch":             tlps.ErrTypeMismatch,
-		"ErrNumericRange":             tlps.ErrNumericRange,
-		"ErrEmptyInference":           tlps.ErrEmptyInference,
+		"ErrDuplicateField":            tlps.ErrDuplicateField,
+		"ErrUnknownField":              tlps.ErrUnknownField,
+		"ErrUnknownStruct":             tlps.ErrUnknownStruct,
+		"ErrStructConstConflict":       tlps.ErrStructConstConflict,
+		"ErrDuplicateKey":              tlps.ErrDuplicateKey,
+		"ErrDuplicateDeclaration":      tlps.ErrDuplicateDeclaration,
+		"ErrDuplicateEnumMember":       tlps.ErrDuplicateEnumMember,
+		"ErrUnknownType":               tlps.ErrUnknownType,
+		"ErrUnknownReference":          tlps.ErrUnknownReference,
+		"ErrTypeArity":                 tlps.ErrTypeArity,
+		"ErrTypeDepth":                 tlps.ErrTypeDepth,
+		"ErrTypeMismatch":              tlps.ErrTypeMismatch,
+		"ErrNumericRange":              tlps.ErrNumericRange,
+		"ErrEmptyInference":            tlps.ErrEmptyInference,
 		"ErrInvalidOptional":           tlps.ErrInvalidOptional,
 		"ErrInvalidOptionalDefault":    tlps.ErrInvalidOptionalDefault,
 		"ErrAmbiguousType":             tlps.ErrAmbiguousType,
 		"ErrMissingRequiredField":      tlps.ErrMissingRequiredField,
 		"ErrUnguardedRecursion":        tlps.ErrUnguardedRecursion,
-		"ErrDuplicateBranch":            tlps.ErrDuplicateBranch,
-		"ErrUnionNoMatch":               tlps.ErrUnionNoMatch,
-		"ErrInvalidDiscriminator":       tlps.ErrInvalidDiscriminator,
-		"ErrUnknownDiscriminator":       tlps.ErrUnknownDiscriminator,
-		"ErrDiscriminatorMismatch":      tlps.ErrDiscriminatorMismatch,
-		"ErrDiagnosticLimit":            tlps.ErrDiagnosticLimit,
+		"ErrDuplicateBranch":           tlps.ErrDuplicateBranch,
+		"ErrUnionNoMatch":              tlps.ErrUnionNoMatch,
+		"ErrInvalidDiscriminator":      tlps.ErrInvalidDiscriminator,
+		"ErrUnknownDiscriminator":      tlps.ErrUnknownDiscriminator,
+		"ErrDiscriminatorMismatch":     tlps.ErrDiscriminatorMismatch,
+		"ErrDiagnosticLimit":           tlps.ErrDiagnosticLimit,
 	}
 	want, ok := causes[expected]
 	if !ok {
@@ -1545,119 +1545,185 @@ func parseLimits(path string, limits tlps.Limits) (tlps.Limits, error) {
 		switch key {
 		case "max_input_bytes":
 			value, ok := parseCompanionLimit(valueText, 64)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxInputBytes = value
 		case "max_output_bytes":
 			value, ok := parseCompanionLimit(valueText, 64)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxOutputBytes = value
 		case "max_depth":
 			value, ok := parseCompanionLimit(valueText, strconv.IntSize)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxDepth = int(value)
 		case "max_tokens":
 			value, ok := parseCompanionLimit(valueText, strconv.IntSize)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxTokens = int(value)
 		case "max_type_depth":
 			value, ok := parseCompanionLimit(valueText, strconv.IntSize)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxTypeDepth = int(value)
 		case "max_type_nodes":
 			value, ok := parseCompanionLimit(valueText, strconv.IntSize)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxTypeNodes = int(value)
 		case "max_declarations":
 			value, ok := parseCompanionLimit(valueText, strconv.IntSize)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxDeclarations = int(value)
 		case "max_identifier_bytes":
 			value, ok := parseCompanionLimit(valueText, strconv.IntSize)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxIdentifierBytes = int(value)
 		case "max_struct_fields":
 			value, ok := parseCompanionLimit(valueText, strconv.IntSize)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxStructFields = int(value)
 		case "max_map_entries":
 			value, ok := parseCompanionLimit(valueText, strconv.IntSize)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxMapEntries = int(value)
 		case "max_array_entries":
 			value, ok := parseCompanionLimit(valueText, strconv.IntSize)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxArrayEntries = int(value)
 		case "max_string_bytes":
 			value, ok := parseCompanionLimit(valueText, strconv.IntSize)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxStringBytes = int(value)
 		case "max_key_bytes":
 			value, ok := parseCompanionLimit(valueText, 64)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxKeyBytes = value
 		case "max_value_nodes":
 			value, ok := parseCompanionLimit(valueText, strconv.IntSize)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxValueNodes = int(value)
 		case "max_enum_members":
 			value, ok := parseCompanionLimit(valueText, strconv.IntSize)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxEnumMembers = int(value)
 		case "max_union_branches":
 			value, ok := parseCompanionLimit(valueText, strconv.IntSize)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxUnionBranches = int(value)
 		case "max_total_struct_fields":
 			value, ok := parseCompanionLimit(valueText, strconv.IntSize)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxTotalStructFields = int(value)
 		case "max_total_enum_members":
 			value, ok := parseCompanionLimit(valueText, strconv.IntSize)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxTotalEnumMembers = int(value)
 		case "max_total_union_branches":
 			value, ok := parseCompanionLimit(valueText, strconv.IntSize)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxTotalUnionBranches = int(value)
 		case "max_total_array_entries":
 			value, ok := parseCompanionLimit(valueText, strconv.IntSize)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxTotalArrayEntries = int(value)
 		case "max_total_map_entries":
 			value, ok := parseCompanionLimit(valueText, strconv.IntSize)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxTotalMapEntries = int(value)
 		case "max_const_reference_work", "max_reference_work":
 			value, ok := parseCompanionLimit(valueText, strconv.IntSize)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
-			if key == "max_reference_work" { limits.MaxReferenceWork, limits.MaxConstReferenceWork = int(value), int(value) } else { limits.MaxConstReferenceWork, limits.MaxReferenceWork = int(value), int(value) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
+			if key == "max_reference_work" {
+				limits.MaxReferenceWork, limits.MaxConstReferenceWork = int(value), int(value)
+			} else {
+				limits.MaxConstReferenceWork, limits.MaxReferenceWork = int(value), int(value)
+			}
 		case "max_validation_work":
 			value, ok := parseCompanionLimit(valueText, strconv.IntSize)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxValidationWork = int(value)
 		case "max_union_work":
 			value, ok := parseCompanionLimit(valueText, strconv.IntSize)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxUnionWork = int(value)
 		case "max_diagnostics", "max_diagnostic_records":
 			value, ok := parseCompanionLimit(valueText, strconv.IntSize)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
-			if key == "max_diagnostic_records" { limits.MaxDiagnosticRecords, limits.MaxDiagnostics = int(value), int(value) } else { limits.MaxDiagnostics, limits.MaxDiagnosticRecords = int(value), int(value) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
+			if key == "max_diagnostic_records" {
+				limits.MaxDiagnosticRecords, limits.MaxDiagnostics = int(value), int(value)
+			} else {
+				limits.MaxDiagnostics, limits.MaxDiagnosticRecords = int(value), int(value)
+			}
 		case "max_related_spans":
 			value, ok := parseCompanionLimit(valueText, strconv.IntSize)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxRelatedSpans = int(value)
 		case "max_conversion_nodes":
 			value, ok := parseCompanionLimit(valueText, strconv.IntSize)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxConversionNodes = int(value)
 		case "max_number_digits":
 			value, ok := parseCompanionLimit(valueText, strconv.IntSize)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxNumberDigits = int(value)
 		case "max_number_exponent":
 			value, ok := parseCompanionLimit(valueText, 64)
-			if !ok { return limits, invalidLimitLine(path, lineNumber+1) }
+			if !ok {
+				return limits, invalidLimitLine(path, lineNumber+1)
+			}
 			limits.MaxNumberExponent = value
 		default:
 			return limits, fmt.Errorf("unknown limit %q in %s", key, filepath.Base(path))

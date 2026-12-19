@@ -1,13 +1,16 @@
-# 🌷 tlps
+# 🌷 tlps - Typed Language for Portable Schemas
 
 > **Declarative, schema-driven data format**
 
 A type-safe, declarative data format that uses `.tlps` files with a simple, readable syntax based on `const` declarations. It provides schema validation, type safety, and structured data modeling, but is not a drop-in replacement for `encoding/json`.
 
-The current development contract is `TLPS v0.3.0`. It uses an implicit
-document root containing every top-level constant and an optional final
-`default name;` selector. The selector only chooses the convenience default
-decode target and never changes the root or named values.
+The public baseline is `TLPS v0.3.0`. The v0.4.0 alpha conformance target adds
+the ratified object-union discriminator behavior. The normative language
+contract, including its grammar, is maintained in the
+[`TLPS Language Specification`](docs/tlps-language-specification.md). The
+format uses an implicit document root containing every top-level constant and
+an optional final `default name;` selector. The selector only chooses the
+convenience default decode target and never changes the root or named values.
 
 ---
 
@@ -482,4 +485,4 @@ Creates an encoder that writes to an output stream.
 
 ---
 
-Last reviewed: 2026-10-31
+Last reviewed: 2026-12-13

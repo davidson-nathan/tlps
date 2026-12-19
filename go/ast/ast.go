@@ -304,12 +304,12 @@ type Entry struct {
 	Kind EntryKind
 	Span lexer.Span
 
-	Key        string
-	KeySpan    lexer.Span
-	KeyQuoted  bool
-	KeyRaw     string
-	KeyCooked  string
-	KeyCookErr string
+	Key            string
+	KeySpan        lexer.Span
+	KeyQuoted      bool
+	KeyRaw         string
+	KeyCooked      string
+	KeyCookErr     string
 	KeyCookErrSpan lexer.Span
 
 	Value *Value

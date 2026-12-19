@@ -305,3 +305,5 @@ install(TARGETS tlps_c
         LIBRARY DESTINATION lib
         RUNTIME DESTINATION bin)
 install(FILES ${TLPS_PUBLIC_HEADERS} DESTINATION include/tlps)
+install(FILES ../LICENSE ../README.md ../docs/tlps-language-specification.md
+        DESTINATION share/doc/tlps-c)

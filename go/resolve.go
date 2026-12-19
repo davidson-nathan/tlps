@@ -304,11 +304,11 @@ func (m *rootMaterializer) structOf(source *resolver.StructRecord) *structDefini
 		return result
 	}
 	result := &structDefinition{
-		name:     source.Name,
-		fieldPos: make(map[string]lexer.Position, len(source.Fields)),
-		fields:   make([]string, 0, len(source.Fields)),
+		name:      source.Name,
+		fieldPos:  make(map[string]lexer.Position, len(source.Fields)),
+		fields:    make([]string, 0, len(source.Fields)),
 		fieldDefs: make(map[string]*fieldDefinition, len(source.Fields)),
-		defaults: make(map[string]*valueRecord),
+		defaults:  make(map[string]*valueRecord),
 	}
 	m.structs[source] = result
 	for _, field := range source.Fields {

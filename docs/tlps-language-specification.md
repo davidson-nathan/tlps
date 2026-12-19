@@ -8,12 +8,12 @@ types, validation, diagnostics, canonical encoding, and resource limits. TLPS
 is a data format. It does not contain executable expressions, functions,
 imports, or a runtime.
 
-The current public language contract is TLPS v0.3.0. Object-union discriminator
-semantics are ratified as a TLPS v0.4.0-only addition. The v0.3.0 rules and
-documents remain valid, and a v0.3.0 implementation is not required to accept
-the discriminator metadata emitted by a v0.4.0 implementation. Acceptance of
-the behavior by an implementation before v0.4.0 does not change this version
-assignment.
+The current public baseline is TLPS v0.3.0. The conformance target for the
+v0.4.0 alpha verification adds the ratified object-union discriminator
+semantics described below. The v0.3.0 rules and documents remain valid, and a
+v0.3.0 implementation is not required to accept discriminator metadata from a
+v0.4.0 implementation. Acceptance of this behavior by an implementation
+before v0.4.0 does not change its version assignment.
 
 The grammar is normative. The semantic rules and tables in this document are
 normative unless they explicitly describe a host-language API.
@@ -189,6 +189,11 @@ between adjacent enum members when token boundaries make the next identifier
 unambiguous. A comma is not a field or enum-member separator. Commas are
 required between array, object, and struct-instantiation entries, and a
 single trailing comma is permitted in each of those forms.
+
+The quoted string key `"$type"` is syntactically an ordinary object key. Its
+discriminator meaning is assigned by the semantic rules below only when the
+object is validated against a discriminator-required union; the grammar does
+not reserve the spelling.
 
 Type constructors accept exactly one argument for `array`, `map`, and
 `optional`. `tuple` accepts one or more arguments and permits a trailing comma
@@ -753,4 +758,4 @@ const server = Server!{host = "edge", port = 80, extra = true};
 default server;
 ```
 
-Last reviewed: 2026-09-22
+Last reviewed: 2026-12-13

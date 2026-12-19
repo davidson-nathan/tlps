@@ -1,0 +1,31 @@
+[package]
+name = "tlps"
+version = "0.3.0"
+edition = "2021"
+rust-version = "1.75"
+description = "Independent Rust implementation of the TLPS data format"
+license = "BSD-3-Clause"
+
+[lib]
+path = "src/lib.rs"
+
+# Error carries stable classification, paths, spans, and related diagnostics
+# inline, avoiding a separate allocation for every returned failure.
+[lints.clippy]
+result_large_err = "allow"
+
+[[test]]
+name = "shared_spec"
+path = "tests/spec/runner.rs"
+
+[[test]]
+name = "corpus_replay"
+path = "tests/corpus_replay.rs"
+
+[[test]]
+name = "api"
+path = "tests/api.rs"
+
+[[test]]
+name = "fuzz_harness"
+path = "fuzz/harness.rs"

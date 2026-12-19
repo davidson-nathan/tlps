@@ -6,9 +6,9 @@ link to or call another language implementation.
 
 ## Contract and fixture identity
 
-The recorded language target is the TLPS v0.3.0 public baseline plus the
-ratified v0.4.0 object-union discriminator addition. The canonical encoding
-format is v1. The normative source is
+The conformance target is the TLPS v0.3.0 public baseline plus the ratified
+v0.4.0 object-union discriminator addition. The canonical encoding format is
+v1. The normative source, including the grammar, is
 [`docs/tlps-language-specification.md`](../docs/tlps-language-specification.md).
 
 The shared specification fixture identity is the repository's
@@ -183,4 +183,4 @@ ctest --test-dir cpp/build -R '^tlps_cpp_api_views|^tlps_cpp_unit_canonical'
 ctest --test-dir cpp/build -R '^tlps_cpp_unit_convert|^tlps_cpp_unit_traits|^tlps_cpp_unit_to_value'
 ```
 
-Last reviewed: 2026-10-31
+Last reviewed: 2026-12-13
