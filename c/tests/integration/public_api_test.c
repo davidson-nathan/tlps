@@ -6,15 +6,65 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
-#define CHECK(expression) \
-    do                    \
-    {                     \
-        if (!(expression)) \
-        {                 \
-            return 1;     \
-        }                 \
+#define CHECK(expression)                                                                                              \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (!(expression))                                                                                             \
+        {                                                                                                              \
+            return 1;                                                                                                  \
+        }                                                                                                              \
     } while (0)
+
+static int parse_with_work_limit(const char* source, Tlps_Limits* limits, Tlps_DiagnosticCode expected_code)
+{
+    Tlps_Allocator allocator;
+    Tlps_ContextOptions context_options;
+    Tlps_ParseOptions parse_options;
+    Tlps_Context* context = NULL;
+    Tlps_Document* document = NULL;
+    Tlps_DiagnosticList* diagnostics = NULL;
+    const Tlps_Diagnostic* diagnostic = NULL;
+    Tlps_DiagnosticInfo info = {0};
+
+    CHECK(Tlps_Allocator_Init(&allocator) == TLPS_STATUS_OK);
+    CHECK(Tlps_ContextOptions_Init(&context_options) == TLPS_STATUS_OK);
+    CHECK(Tlps_ParseOptions_Init(&parse_options) == TLPS_STATUS_OK);
+    context_options.allocator = &allocator;
+    CHECK(Tlps_Context_Create(&context_options, &context) == TLPS_STATUS_OK);
+    parse_options.limits = limits;
+    CHECK(
+        Tlps_Document_ParseMemory(
+            context, (Tlps_ByteView){(const uint8_t*)source, strlen(source)}, &parse_options, &document, &diagnostics
+        )
+        == TLPS_STATUS_LIMIT_EXCEEDED
+    );
+    CHECK(document == NULL);
+    CHECK(diagnostics != NULL);
+    CHECK(Tlps_DiagnosticList_At(diagnostics, 0u, &diagnostic) == TLPS_STATUS_OK);
+    CHECK(Tlps_Diagnostic_GetInfo(diagnostic, &info) == TLPS_STATUS_OK);
+    CHECK(info.code == expected_code);
+    CHECK(Tlps_DiagnosticList_Release(diagnostics) == TLPS_STATUS_OK);
+    CHECK(Tlps_Context_Release(context) == TLPS_STATUS_OK);
+    return 0;
+}
+
+static int test_validation_and_union_work_limits(void)
+{
+    Tlps_Limits limits;
+
+    CHECK(Tlps_Limits_Init(&limits) == TLPS_STATUS_OK);
+    limits.max_validation_work = 1u;
+    CHECK(parse_with_work_limit("const values: array<int8> = [1];\n", &limits, TLPS_DIAGNOSTIC_VALIDATION_LIMIT) == 0);
+
+    CHECK(Tlps_Limits_Init(&limits) == TLPS_STATUS_OK);
+    limits.max_union_work = 1u;
+    CHECK(
+        parse_with_work_limit("const choice: string | int8 = \"text\";\n", &limits, TLPS_DIAGNOSTIC_UNION_LIMIT) == 0
+    );
+    return 0;
+}
 
 int main(void)
 {
@@ -27,25 +77,23 @@ int main(void)
     Tlps_EncodeOptions encode_options;
     Tlps_Allocator allocator;
     Tlps_AllocatorOptions allocator_options;
-    Tlps_Context *context = NULL;
-    Tlps_Document *document = NULL;
-    Tlps_DiagnosticList *diagnostics = NULL;
-    const Tlps_Diagnostic *diagnostic = NULL;
+    Tlps_Context* context = NULL;
+    Tlps_Document* document = NULL;
+    Tlps_DiagnosticList* diagnostics = NULL;
+    const Tlps_Diagnostic* diagnostic = NULL;
     Tlps_DiagnosticInfo diagnostic_info = {0};
     Tlps_Limits copied_limits = {0};
     size_t count;
     const uint8_t input[] = {'x', 'y'};
 
+    CHECK(test_validation_and_union_work_limits() == 0);
     CHECK(Tlps_Abi_GetInfo(&abi_info) == TLPS_STATUS_OK);
     CHECK(abi_info.abi_version.major == TLPS_ABI_MAJOR);
     CHECK(abi_info.language_contract.minor == 4u);
-    CHECK(Tlps_Abi_Negotiate(&requested, abi_info.capabilities.bits, &abi_info) ==
-          TLPS_STATUS_OK);
+    CHECK(Tlps_Abi_Negotiate(&requested, abi_info.capabilities.bits, &abi_info) == TLPS_STATUS_OK);
     requested.major = 99u;
-    CHECK(Tlps_Abi_Negotiate(&requested, 0u, &abi_info) ==
-          TLPS_STATUS_VERSION_MISMATCH);
-    CHECK(Tlps_Status_GetInfo(TLPS_STATUS_LIMIT_EXCEEDED, &status_info) ==
-          TLPS_STATUS_OK);
+    CHECK(Tlps_Abi_Negotiate(&requested, 0u, &abi_info) == TLPS_STATUS_VERSION_MISMATCH);
+    CHECK(Tlps_Status_GetInfo(TLPS_STATUS_LIMIT_EXCEEDED, &status_info) == TLPS_STATUS_OK);
     CHECK(status_info.name.length != 0u);
     CHECK(Tlps_Status_IsSuccess(TLPS_STATUS_OK) == TLPS_TRUE);
     CHECK(Tlps_Status_IsSuccess(TLPS_STATUS_INTERNAL_ERROR) == TLPS_FALSE);
@@ -63,17 +111,17 @@ int main(void)
     CHECK(Tlps_Context_GetLimits(context, &copied_limits) == TLPS_STATUS_OK);
     CHECK(copied_limits.max_input_bytes == 1u);
     parse_options.limits = NULL;
-    CHECK(Tlps_Document_ParseMemory(context,
-                                    (Tlps_ByteView){input, sizeof(input)},
-                                    &parse_options,
-                                    &document,
-                                    &diagnostics) == TLPS_STATUS_LIMIT_EXCEEDED);
+    CHECK(
+        Tlps_Document_ParseMemory(
+            context, (Tlps_ByteView){input, sizeof(input)}, &parse_options, &document, &diagnostics
+        )
+        == TLPS_STATUS_LIMIT_EXCEEDED
+    );
     CHECK(document == NULL);
     CHECK(diagnostics != NULL);
     CHECK(Tlps_DiagnosticList_Count(diagnostics, &count) == TLPS_STATUS_OK);
     CHECK(count == 1u);
-    CHECK(Tlps_DiagnosticList_At(diagnostics, 0u, &diagnostic) ==
-          TLPS_STATUS_OK);
+    CHECK(Tlps_DiagnosticList_At(diagnostics, 0u, &diagnostic) == TLPS_STATUS_OK);
     CHECK(Tlps_Diagnostic_GetInfo(diagnostic, &diagnostic_info) == TLPS_STATUS_OK);
     CHECK(diagnostic_info.code == TLPS_DIAGNOSTIC_INPUT_LIMIT);
     CHECK(diagnostic_info.phase == TLPS_DIAGNOSTIC_PHASE_SYNTAX);

@@ -1,0 +1,8 @@
+declarations=4
+constant=edge
+default=edge
+schema=Endpoint fields=2
+field[0]=host:string required=yes
+field[1]=port:Port default=80
+alias=Port underlying=uint16
+value=Endpoint{host=db, port=80}

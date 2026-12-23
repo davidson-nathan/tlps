@@ -169,6 +169,8 @@ TLPS_API Tlps_Status Tlps_Abi_GetCapabilities(Tlps_Capabilities *out_capabilitie
 TLPS_API Tlps_Status Tlps_Abi_Negotiate(const Tlps_Version *requested,
                                         uint64_t requested_capabilities,
                                         Tlps_AbiInfo *out_info);
+/* Unknown statuses return INVALID_ARGUMENT and retain the numeric status in
+ * out_info when the output record has a valid size. */
 TLPS_API Tlps_Status Tlps_Status_GetInfo(Tlps_Status status, Tlps_StatusInfo *out_info);
 TLPS_API Tlps_Bool Tlps_Status_IsSuccess(Tlps_Status status);
 

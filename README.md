@@ -36,8 +36,8 @@ go get github.com/nathansandev/tlps/go
 ## Implementations and Build
 
 The repository contains independent implementation boundaries for C, C++, Rust,
-and Go. The C implementation owns the public C ABI for future bindings; the
-other implementations do not wrap or link to C.
+and Go. The C implementation owns the public C ABI used by the language
+bindings; the other implementations do not wrap or link to C.
 
 Shared specification fixtures live under `tests/fixtures/spec/valid/`,
 `tests/fixtures/spec/invalid/`, `tests/fixtures/spec/canonical/`, and
@@ -54,6 +54,7 @@ implementation is available:
 
 ```bash
 make build
+make build-c-shared
 make test
 make fmt
 make vet
@@ -88,6 +89,22 @@ documented in [`docs/c-abi.md`](docs/c-abi.md). See the C and C++ implementation
 READMEs for their test organization. The five test categories, shared fixtures,
 seed regression, and engine-driven fuzz targets are described in the
 [testing guide](docs/testing.md).
+
+### Language bindings
+
+The C library builds as a static archive by default. `make build-c-shared`
+configures `c/` with `-DTLPS_BUILD_SHARED=ON` and produces the versioned shared
+library (SONAME `1`) used by the secondary-language bindings. The supported
+exported symbols are recorded in `bindings/abi/exports.txt`: 94 public
+`Tlps_*` functions matching the installed headers.
+
+Python and JavaScript/TypeScript packages live under `bindings/`. Build and
+test them with `make build-bindings-abi`, `make test-bindings-abi`,
+`make build-bindings-js`, `make test-bindings-js`, `make test-bindings-python`,
+`make test-bindings-typed`, and `make typecheck-bindings`. Library calls are synchronous: a context and its
+documents are confined to one thread at a time, while separate contexts may run
+concurrently. See the [bindings guide](bindings/README.md) for package
+inventory, readiness status, and the ABI threading contract.
 
 ---
 
@@ -487,4 +504,13 @@ Creates an encoder that writes to an output stream.
 
 ---
 
-Last reviewed: 2026-12-19
+## Releases
+
+Prepare a versioned section in `CHANGELOG.md` and commit it before tagging.
+The release workflow reads the matching section from the tagged commit.
+After the commit is on `main`, push a `vX.Y.Z` tag to start verification.
+The `release-approval` environment gates the GitHub Release, and the `npm`
+environment gates publication of `@nathansan/tlps` to npm. The GitHub Release
+includes the npm archive, five C and C++ SDK archives, and `SHA256SUMS`.
+
+Last reviewed: 2026-12-23

@@ -1942,9 +1942,11 @@ Tlps_Status tlps_semantic_resolve(Tlps_Arena *arena,
             overall = TLPS_STATUS_PARSE_ERROR;
         }
     }
-    return overall == TLPS_STATUS_OK && out_result->diagnostic_count == 0u
-               ? TLPS_STATUS_OK
-               : (out_result->diagnostic_count == 0u
-                      ? TLPS_STATUS_PARSE_ERROR
-                      : TLPS_STATUS_PARSE_ERROR);
+    if (out_result->diagnostic_count == 0u) return overall;
+    Tlps_DiagnosticCode first = out_result->diagnostics[0].code;
+    if (first == TLPS_DIAGNOSTIC_VALIDATION_LIMIT || first == TLPS_DIAGNOSTIC_UNION_LIMIT)
+    {
+        return TLPS_STATUS_LIMIT_EXCEEDED;
+    }
+    return TLPS_STATUS_PARSE_ERROR;
 }

@@ -201,6 +201,7 @@ Tlps_Status Tlps_Status_GetInfo(Tlps_Status status,
     {
         return result;
     }
+    out_info->status = status;
     name = status_name(status);
     if (name == NULL)
     {

@@ -9,10 +9,10 @@ mod exact_numbers;
 fn examples_match_checked_stdout_exactly() {
     assert_eq!(
         format!("{}\n", basic::output().unwrap()),
-        include_str!("../../examples/basic.stdout")
+        include_str!("../../../tests/fixtures/examples/rust/basic.stdout")
     );
     assert_eq!(
         format!("{}\n", exact_numbers::output().unwrap()),
-        include_str!("../../examples/exact_numbers.stdout")
+        include_str!("../../../tests/fixtures/examples/rust/exact_numbers.stdout")
     );
 }

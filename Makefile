@@ -13,6 +13,7 @@ FUZZ_TARGETS := lexer parser marshal
 FUZZ_SECONDS ?= 300
 FUZZ_SANITIZERS ?= address,undefined
 FUZZ_SANITIZE_FLAGS = $(if $(FUZZ_SANITIZERS),-fsanitize=$(FUZZ_SANITIZERS))
+FUZZ_RUST_FLAGS ?= -C passes=sancov-module -C llvm-args=-sanitizer-coverage-level=4 -C llvm-args=-sanitizer-coverage-inline-8bit-counters -C llvm-args=-sanitizer-coverage-pc-table -C llvm-args=-sanitizer-coverage-trace-compares
 CLANG ?= clang
 CLANGXX ?= clang++
 CLANG_FORMAT ?= clang-format
@@ -21,7 +22,7 @@ CPP_FORMAT_FILES := $(wildcard cpp/*.cpp cpp/*.hpp cpp/*.h) $(shell find $(CPP_F
 
 .DEFAULT_GOAL := test
 
-.PHONY: all build build-all build-go build-c build-c-spec build-c-seed-regression build-cpp build-rust
+.PHONY: all build build-all build-go build-c build-c-shared build-bindings build-bindings-abi build-bindings-js build-c-spec build-c-seed-regression build-cpp build-rust typecheck-bindings package-bindings test-bindings-js-package test-bindings-pack
 all: test
 
 build: build-all
@@ -34,6 +35,30 @@ build-go:
 build-c:
 	$(CMAKE) -S c -B $(C_BUILD_DIR) -DCMAKE_BUILD_TYPE=Release
 	$(CMAKE) --build $(C_BUILD_DIR)
+
+build-c-shared:
+	$(CMAKE) -S c -B c/build-shared -DCMAKE_BUILD_TYPE=Release -DTLPS_BUILD_SHARED=ON
+	$(CMAKE) --build c/build-shared
+
+build-bindings-abi: build-c-shared
+	$(CMAKE) -S bindings/tests -B bindings/tests/build -DTLPS_SHARED_LIBRARY=$(CURDIR)/c/build-shared/libtlps_c.so
+	$(CMAKE) --build bindings/tests/build
+
+build-bindings-js:
+	node bindings/javascript/scripts/build-prebuild.mjs
+
+typecheck-bindings:
+	@if ! command -v tsc >/dev/null 2>&1; then \
+		printf '%s\n' 'tsc is required for JavaScript package declaration checks' >&2; \
+		exit 127; \
+	fi
+	tsc --noEmit -p bindings/javascript/tsconfig.json
+
+package-bindings:
+	mkdir -p tmp/pack
+	npm pack --pack-destination tmp/pack bindings/javascript
+
+build-bindings: build-bindings-abi build-bindings-js
 
 build-c-spec:
 	$(CMAKE) -S c -B $(C_BUILD_DIR) -DCMAKE_BUILD_TYPE=Debug
@@ -50,7 +75,7 @@ build-cpp:
 build-rust:
 	@if test -f rust/Cargo.toml; then cargo build --manifest-path rust/Cargo.toml; fi
 
-.PHONY: test test-all test-go test-c test-c-spec test-c-seed-regression test-cpp test-rust test-short test-coverage
+.PHONY: test test-all test-go test-c test-c-shared test-bindings test-bindings-abi test-bindings-python test-bindings-js test-bindings-js-native test-bindings-typed test-bindings-js-package test-bindings-js-package-local test-bindings-pack test-c-spec test-c-seed-regression test-cpp test-rust test-short test-coverage
 test: test-all
 
 test-all: test-go test-c test-cpp test-rust
@@ -62,6 +87,36 @@ test-c:
 	$(CMAKE) -S c -B $(C_BUILD_DIR) -DCMAKE_BUILD_TYPE=Debug
 	$(CMAKE) --build $(C_BUILD_DIR)
 	ctest --test-dir $(C_BUILD_DIR) --output-on-failure
+
+test-c-shared: build-c-shared
+	ctest --test-dir c/build-shared -R '^tlps_(abi|public_api|api_views|encoding|memory_safety)$$' --output-on-failure
+
+test-bindings-abi: build-bindings-abi
+	ctest --test-dir bindings/tests/build --output-on-failure
+
+test-bindings-python: build-c-shared
+	PYTHONPATH=bindings/python python3 -m unittest discover -s bindings/python/tests -t bindings/python -v
+
+test-bindings-js: build-bindings-js
+	node --test bindings/javascript/tests/abi.test.mjs bindings/javascript/tests/build-prebuild.test.mjs bindings/javascript/tests/convert.test.mjs bindings/javascript/tests/errors.test.mjs bindings/javascript/tests/lifecycle.test.mjs bindings/javascript/tests/native-loader.test.mjs bindings/javascript/tests/numbers.test.mjs
+	node --test bindings/javascript/tests/spec.test.mjs
+
+test-bindings-js-native: build-bindings-js
+	node --input-type=module -e 'import { native } from "./bindings/javascript/src/native.mjs"; const i = native.abiGetInfo(); if (i.abiVersion.major !== 1 || i.abiVersion.minor !== 0) process.exit(1);'
+
+test-bindings-js-package:
+	node --test bindings/javascript/tests/package.test.mjs
+
+# The release target above requires artifacts from every platform.
+test-bindings-js-package-local:
+	node --test --test-skip-pattern='all platforms' bindings/javascript/tests/package.test.mjs
+
+test-bindings-pack: test-bindings-js-package
+
+test-bindings-typed:
+	node --test bindings/javascript/tests/types.test.ts bindings/javascript/tests/codec.test.ts bindings/javascript/tests/spec.test.ts
+
+test-bindings: build-bindings test-bindings-abi test-bindings-python test-bindings-js test-bindings-js-native typecheck-bindings test-bindings-typed test-bindings-js-package-local
 
 test-c-spec: build-c-spec
 	ctest --test-dir $(C_BUILD_DIR) -R '^tlps_spec_' --output-on-failure
@@ -127,9 +182,11 @@ fuzz-cpp:
 	done
 
 fuzz-rust:
-	@for target in $(FUZZ_TARGETS); do \
+	@host=$$(rustc -vV | sed -n 's/^host: //p'); \
+	test -n "$$host" || { echo 'Unable to determine Rust host target' >&2; exit 1; }; \
+	for target in $(FUZZ_TARGETS); do \
 		mkdir -p "$(FUZZ_WORK_DIR)/rust/$$target" || exit 1; \
-		CC="$(CLANG)" CXX="$(CLANGXX)" cargo run --release \
+		CC="$(CLANG)" CXX="$(CLANGXX)" RUSTFLAGS="$(FUZZ_RUST_FLAGS)" cargo run --release --target "$$host" \
 			--manifest-path rust/fuzz/Cargo.toml --bin "$$target" -- \
 			-artifact_prefix="$(FUZZ_WORK_DIR)/rust/$$target/" \
 			-max_total_time=$(FUZZ_SECONDS) \
@@ -163,7 +220,7 @@ staticcheck:
 check: fmt vet test
 
 clean:
-	rm -rf coverage.out coverage.html $(C_BUILD_DIR) $(CPP_BUILD_DIR) $(C_FUZZ_BUILD_DIR) $(CPP_FUZZ_BUILD_DIR) $(FUZZ_WORK_DIR) rust/fuzz/target rust/fuzz/corpus rust/fuzz/artifacts
+	rm -rf coverage.out coverage.html $(C_BUILD_DIR) c/build-shared $(CPP_BUILD_DIR) $(C_FUZZ_BUILD_DIR) $(CPP_FUZZ_BUILD_DIR) $(FUZZ_WORK_DIR) bindings/tests/build bindings/javascript/build bindings/javascript/prebuilds tmp/pack rust/fuzz/target rust/fuzz/corpus rust/fuzz/artifacts
 	$(GO) -C $(GO_DIR) clean ./...
 	@if test -f rust/Cargo.toml; then cargo clean --manifest-path rust/Cargo.toml; fi
 	@if test -f rust/fuzz/Cargo.toml; then cargo clean --manifest-path rust/fuzz/Cargo.toml; fi
@@ -175,9 +232,14 @@ help:
 		'build          Build all available implementations' \
 		'build-c-spec   Build the C specification tests' \
 		'build-c-seed-regression Build the C seed regression tests' \
+		'build-bindings Build the optional binding components (C ABI, JavaScript)' \
+		'build-bindings-js Build and stage the host JavaScript prebuild' \
+		'typecheck-bindings Type-check the JavaScript package declarations' \
+		'package-bindings Pack the @nathansan/tlps npm artifact' \
 		'test           Test all available implementations' \
 		'test-c-spec    Run the C specification tests' \
 		'test-c-seed-regression Run the C seed regression tests' \
+		'test-bindings  Test the optional binding components (C ABI, Python, JavaScript)' \
 		'test-short     Run short Go tests' \
 		'test-coverage  Run Go tests with coverage' \
 		'fuzz-go        Fuzz the Go targets for FUZZ_SECONDS each' \

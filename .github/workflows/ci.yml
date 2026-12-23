@@ -4,6 +4,11 @@ name: CI
 # Runs tests on every push and pull request
 
 on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
   push:
     branches: [ main, develop ]
   pull_request:
@@ -18,10 +23,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version: '1.21'
           cache: true
@@ -32,6 +37,12 @@ jobs:
 
       - name: Run tests
         run: make test
+
+      - name: Test Python binding
+        run: make test-bindings-python
+
+      - name: Test C binding ABI
+        run: make test-bindings-abi
 
       - name: Run go vet
         run: make vet
@@ -45,10 +56,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version: '1.21'
           cache: true
@@ -67,10 +78,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version: '1.21'
           cache: true
@@ -87,13 +98,194 @@ jobs:
             echo 'clang or clang++ unavailable, fuzz smoke skipped'
           fi
 
-      - name: Fuzz Rust targets when the package builds
+      - name: Fuzz Rust targets when Clang is available
         run: |
           if ! command -v clang >/dev/null 2>&1 || ! command -v clang++ >/dev/null 2>&1; then
             echo 'clang or clang++ unavailable, fuzz smoke skipped'
-          elif CC=clang CXX=clang++ cargo build --release --manifest-path rust/fuzz/Cargo.toml; then
-            make fuzz-rust FUZZ_SECONDS=10
           else
-            echo 'Rust fuzz package could not be built, fuzz smoke skipped'
+            make fuzz-rust FUZZ_SECONDS=10
           fi
 
+  bindings-native:
+    name: Native binding (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x64-gnu
+            runner: ubuntu-22.04
+          - target: linux-arm64-gnu
+            runner: ubuntu-24.04-arm
+          - target: darwin-arm64
+            runner: macos-26
+          - target: darwin-x64
+            runner: macos-26-intel
+          - target: win32-x64
+            runner: windows-2022
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+
+      - name: Verify runner target
+        shell: bash
+        run: |
+          node -e 'const target = process.platform === "linux" ? process.platform + "-" + process.arch + "-gnu" : process.platform + "-" + process.arch; if (target !== process.env.TLPS_TARGET) process.exit(1)'
+        env:
+          TLPS_TARGET: ${{ matrix.target }}
+
+      - name: Supply matching Windows headers and import library
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $prefix = Split-Path (Get-Command node).Source
+          $version = node -p "process.versions.node"
+          $cache = Join-Path $env:RUNNER_TEMP node-headers
+          node "$prefix/node_modules/npm/node_modules/node-gyp/bin/node-gyp.js" install --devdir=$cache --target=$version
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force "$prefix/include/node" | Out-Null
+          Copy-Item "$cache/$version/include/node/*" "$prefix/include/node" -Recurse -Force
+          Copy-Item "$cache/$version/x64/node.lib" "$prefix/node.lib" -Force
+
+      - name: Build native prebuild
+        run: node bindings/javascript/scripts/build-prebuild.mjs
+
+      - name: Test JavaScript binding
+        run: |
+          node --test bindings/javascript/tests/build-prebuild.test.mjs
+          node --test bindings/javascript/tests/abi.test.mjs bindings/javascript/tests/convert.test.mjs bindings/javascript/tests/errors.test.mjs bindings/javascript/tests/lifecycle.test.mjs bindings/javascript/tests/native-loader.test.mjs bindings/javascript/tests/numbers.test.mjs
+          node --test bindings/javascript/tests/spec.test.mjs
+
+      - name: Upload target prebuild
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: prebuilds-${{ matrix.target }}
+          path: bindings/javascript/prebuilds/${{ matrix.target }}
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Install C and C++ SDK
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          cmake -S c -B build/c -DCMAKE_BUILD_TYPE=Release -DTLPS_BUILD_SHARED=ON
+          cmake --build build/c --config Release --target tlps_c
+          cmake --install build/c --config Release --prefix "$PWD/sdk"
+          cmake -S cpp -B build/cpp -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/cpp --config Release --target tlps_cpp
+          cmake --install build/cpp --config Release --prefix "$PWD/sdk"
+          tar -czf "tlps-sdk-$TARGET.tar.gz" -C sdk .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-sdk-${{ matrix.target }}
+          path: tlps-sdk-*.tar.gz
+          if-no-files-found: error
+
+  bindings-package:
+    name: Package @nathansan/tlps
+    runs-on: ubuntu-latest
+    needs: bindings-native
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+
+      - name: Download prebuild artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: prebuilds-*
+          path: tmp/prebuilds
+
+      - name: Assemble prebuild directories
+        shell: bash
+        run: |
+          for artifact in tmp/prebuilds/prebuilds-*; do
+            target="${artifact##*/prebuilds-}"
+            mkdir -p "bindings/javascript/prebuilds/$target"
+            cp "$artifact"/* "bindings/javascript/prebuilds/$target/"
+          done
+
+      - name: Set up pinned TypeScript compiler
+        run: |
+          npm install --prefix tmp/typescript --ignore-scripts --no-save --no-package-lock --no-audit --no-fund typescript@5.8.3
+          echo "$PWD/tmp/typescript/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Set the package version in the runner checkout
+        if: inputs.version != ''
+        working-directory: bindings/javascript
+        env:
+          VERSION: ${{ inputs.version }}
+        run: npm version "$VERSION" --no-git-tag-version --allow-same-version --ignore-scripts
+      - name: Test public package and declarations
+        run: |
+          node bindings/javascript/scripts/validate-prebuilds.mjs
+          make test-bindings-js-package
+          make typecheck-bindings
+          make test-bindings-typed
+
+      - name: Pack npm artifact
+        run: |
+          mkdir -p tmp/pack
+          npm pack --pack-destination tmp/pack ./bindings/javascript
+
+      - name: Verify packed native artifacts match matrix builds
+        shell: bash
+        run: |
+          archive="$(find tmp/pack -maxdepth 1 -name '*.tgz' -print -quit)"
+          test -n "$archive"
+          mkdir -p tmp/pack/extracted
+          tar -xzf "$archive" -C tmp/pack/extracted
+          for target in linux-x64-gnu linux-arm64-gnu darwin-arm64 darwin-x64 win32-x64; do
+            for file in bindings/javascript/prebuilds/"$target"/*; do
+              relative="${file#bindings/javascript/}"
+              cmp "$file" "tmp/pack/extracted/package/$relative"
+            done
+          done
+
+      - name: Record the package checksum
+        working-directory: tmp/pack
+        run: |
+          packages=( *.tgz )
+          [[ ${#packages[@]} == 1 && -s "${packages[0]}" ]]
+          sha256sum -- "${packages[0]}" > "${packages[0]}.sha256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: npm-package
+          path: tmp/pack/*.tgz*
+          if-no-files-found: error
+
+  installed:
+    needs: bindings-package
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04-arm, macos-26, macos-26-intel, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: npm-package
+          path: dist
+      - name: Verify the installed package
+        shell: bash
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund ./dist/*.tgz
+          node --input-type=module -e '
+            import { parse, canonical } from "@nathansan/tlps";
+            const doc = parse("const answer = 42;");
+            if (!canonical(doc).includes("answer")) process.exit(1);
+            doc.close();
+          '

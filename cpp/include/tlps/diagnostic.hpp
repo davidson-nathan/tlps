@@ -74,7 +74,7 @@ struct Diagnostic
     std::string message;
     std::vector<SourceSpan> related;
     DiagnosticSeverity severity = DiagnosticSeverity::Error;
-    std::string path;
+    std::string path{};
 };
 
 std::string_view ErrorCodeName(ErrorCode code) noexcept;

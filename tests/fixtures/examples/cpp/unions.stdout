@@ -1,0 +1,6 @@
+requires-discriminator=yes
+key=$type
+branches=Strings,Numbers
+selected=Numbers
+converted-index=1
+count=12

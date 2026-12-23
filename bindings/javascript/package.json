@@ -1,0 +1,31 @@
+{
+  "name": "@nathansan/tlps",
+  "repository": { "type": "git", "url": "git+https://github.com/nathansandev/tlps.git", "directory": "bindings/javascript" },
+  "version": "0.1.0",
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.d.mts",
+      "default": "./src/index.mjs"
+    }
+  },
+  "types": "./src/index.d.mts",
+  "files": [
+    "src",
+    "prebuilds",
+    "scripts/validate-prebuilds.mjs",
+    "LICENSE",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "prepublishOnly": "node scripts/validate-prebuilds.mjs",
+    "pack:local": "npm pack"
+  }
+}

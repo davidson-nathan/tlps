@@ -137,9 +137,19 @@ target_link_libraries(tlps_cpp_unit_convert PRIVATE tlps_cpp)
 target_include_directories(tlps_cpp_unit_convert PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 add_test(NAME tlps_cpp_unit_convert COMMAND tlps_cpp_unit_convert)
 
+set(TLPS_CPP_EXAMPLE_EXPECTED_STDOUT_DIR
+    ${CMAKE_CURRENT_SOURCE_DIR}/../tests/fixtures/examples/cpp)
+
 function(add_tlps_cpp_example name)
     add_executable(tlps_cpp_example_${name} examples/${name}.cpp)
     target_link_libraries(tlps_cpp_example_${name} PRIVATE tlps_cpp)
+    add_test(NAME tlps_cpp_example_${name}_output
+             COMMAND ${CMAKE_COMMAND}
+                     -DEXAMPLE_NAME=${name}
+                     -DEXAMPLE_EXECUTABLE=$<TARGET_FILE:tlps_cpp_example_${name}>
+                     -DEXPECTED_STDOUT=${TLPS_CPP_EXAMPLE_EXPECTED_STDOUT_DIR}/${name}.stdout
+                     -DACTUAL_STDOUT=${CMAKE_CURRENT_BINARY_DIR}/tlps_cpp_example_${name}.stdout
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/example_output_test.cmake)
 endfunction()
 
 add_tlps_cpp_example(introspection)

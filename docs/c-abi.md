@@ -1,7 +1,7 @@
 # C ABI
 
 The C implementation is a supported consumer-facing interface for C and C++
-applications and for future language bindings. It exposes a stable ABI through
+applications and for the language bindings. It exposes a stable ABI through
 the installed headers in `c/include/tlps/`.
 
 ## ABI identity and negotiation
@@ -33,6 +33,30 @@ Include the headers as `#include <tlps/document.h>` (and other needed
 linkage when included from C++. The optional C-only conversion interface is
 not installed and is not part of the supported ABI.
 
+## Shared library build
+
+The C library builds as a static archive by default. Configure the shared build
+with the `TLPS_BUILD_SHARED` CMake option, or from the repository root:
+
+```sh
+make build-c-shared
+```
+
+This writes the platform shared library (for example
+`c/build-shared/libtlps_c.so` on Linux) with library version `1.0` and SONAME
+`1` (`VERSION 1.0`, `SOVERSION 1`). In the shared build the library uses hidden
+symbol visibility and exports only declarations marked `TLPS_API`, so consumers
+see the public ABI rather than internal implementation symbols. Installation
+places the library under `lib/`, the seven public headers under
+`include/tlps/`, and documentation under `share/doc/tlps-c`.
+
+## Export baseline
+
+[`bindings/abi/exports.txt`](../bindings/abi/exports.txt) records the supported
+exported functions: 94 symbols that match the `TLPS_API` declarations in the
+installed headers. Consumers and language bindings should call only these
+symbols; other symbols are not part of the supported ABI.
+
 ## Lifetime and allocation
 
 A context owns resources used to create documents. A successful document owns
@@ -49,6 +73,24 @@ buffers with the matching allocator. In particular,
 `Tlps_Value_CopyNumber` output is released with
 `Tlps_Allocator_ReleaseBuffer`, while encoded buffers are released with
 `Tlps_EncodedBuffer_Release`.
+
+## Threading and reentrancy
+
+The ABI is synchronous and performs no background work:
+
+- Library functions run on the calling thread and do not spawn threads.
+- A context and the objects it creates must not be mutated concurrently. Use
+  each context, its allocator, and its documents from one thread at a time.
+- Separate contexts may be used concurrently from different threads.
+- Parse callbacks run on the parsing thread. The callback destination is
+  temporary and must not be retained.
+- Allocator callbacks run synchronously on the calling thread; shared callback
+  state is the consumer's synchronization responsibility.
+- Violations of the threading contract may report
+  `TLPS_STATUS_THREAD_VIOLATION`.
+
+Reentrant use of a context from inside its own callback is not documented as
+supported.
 
 ## Extensible records
 
@@ -77,4 +119,4 @@ negotiation; optional functionality is identified through capabilities. The
 ABI version and capability bits are the supported runtime compatibility
 mechanism.
 
-Last reviewed: 2026-09-24
+Last reviewed: 2026-12-19

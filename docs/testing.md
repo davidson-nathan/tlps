@@ -23,6 +23,16 @@ are documented in the [shared fixture contract](../tests/fixtures/README.md).
 Native runners consume the shared fixtures directly; the directory does not
 contain implementation-specific copies.
 
+Each native runner discovers `.tlps` sources from the category directories and
+validates the required companions. Adding a source and its companions makes it
+available to the runners without updating a manifest. Missing, orphaned, and
+unexpected companions are fixture errors.
+
+Discovery verifies the fixture set and its expected results. It does not prove
+that every specification clause has a fixture or that host-language conversion,
+C ABI lifecycle, or source-preserving behavior has native coverage. Those
+behaviors require implementation-local tests.
+
 ## Seed regression and fuzzing
 
 Go provides three native `testing.F` fuzz targets: `FuzzLexer`, `FuzzParser`,
@@ -43,6 +53,7 @@ require a nightly toolchain. CI attempts the Rust fuzz package build and reports
 
 ## Implementation test guides
 
+- [JavaScript and TypeScript package tests](../bindings/javascript/README.md)
 - [Go fuzz targets and seed corpus](../go/fuzz/README.md)
 - [C implementation tests](../c/README.md)
 - [C fuzz targets](../c/fuzz/README.md)
@@ -52,4 +63,4 @@ require a nightly toolchain. CI attempts the Rust fuzz package build and reports
 - [Rust seed regression](../rust/fuzz/README.md)
 - [Rust libFuzzer targets](../rust/fuzz/README.md)
 
-Last reviewed: 2026-12-19
+Last reviewed: 2026-12-23

@@ -463,6 +463,156 @@ func TestSyntaxDiagnosticAccumulationHonorsMaxDiagnostics(t *testing.T) {
 	}
 }
 
+func TestTotalResourceLimitsExactAndOverBoundary(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		set     func(*Limits, int)
+		message string
+	}{
+		{
+			name:    "total struct fields",
+			input:   `struct Item { first: int32; second: int32 }`,
+			set:     func(limits *Limits, value int) { limits.MaxTotalStructFields = value },
+			message: "total struct field limit exceeded",
+		},
+		{
+			name:    "total enum members",
+			input:   `enum Mode: string { dev = "dev"; prod = "prod" }`,
+			set:     func(limits *Limits, value int) { limits.MaxTotalEnumMembers = value },
+			message: "total enum member limit exceeded",
+		},
+		{
+			name:    "total union branches",
+			input:   `type Choice = int8 | string;`,
+			set:     func(limits *Limits, value int) { limits.MaxTotalUnionBranches = value },
+			message: "total union branch limit exceeded",
+		},
+		{
+			name:    "total array entries",
+			input:   `const value = [1, 2];`,
+			set:     func(limits *Limits, value int) { limits.MaxTotalArrayEntries = value },
+			message: "total array entry limit exceeded",
+		},
+		{
+			name:    "total map entries",
+			input:   `const value = {a: 1, b: 2};`,
+			set:     func(limits *Limits, value int) { limits.MaxTotalMapEntries = value },
+			message: "total map entry limit exceeded",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			exact := DefaultLimits()
+			test.set(&exact, 2)
+			if _, err := ParseWithLimits([]byte(test.input), exact); err != nil {
+				t.Fatalf("exact boundary failed: %v", err)
+			}
+
+			over := DefaultLimits()
+			test.set(&over, 1)
+			_, err := ParseWithLimits([]byte(test.input), over)
+			if err == nil {
+				t.Fatal("boundary plus one was accepted")
+			}
+			diagnostic, ok := DiagnosticOf(err)
+			if !ok || diagnostic.Code != CodeLimit || diagnostic.Phase != PhaseResolution {
+				t.Fatalf("diagnostic = %#v, want code=%s phase=%s", diagnostic, CodeLimit, PhaseResolution)
+			}
+			if !strings.Contains(diagnostic.Message, test.message) {
+				t.Fatalf("message = %q, want containing %q", diagnostic.Message, test.message)
+			}
+		})
+	}
+}
+
+func TestReferenceExpandedTotalCollectionLimitsExactAndOver(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		set     func(*Limits, int)
+		message string
+	}{
+		{
+			name:    "array entries",
+			input:   `const base = [1, 2]; const copy = base;`,
+			set:     func(limits *Limits, value int) { limits.MaxTotalArrayEntries = value },
+			message: "total array entry limit exceeded",
+		},
+		{
+			name:    "map entries",
+			input:   `const base = {a: 1, b: 2}; const copy = base;`,
+			set:     func(limits *Limits, value int) { limits.MaxTotalMapEntries = value },
+			message: "total map entry limit exceeded",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			exact := DefaultLimits()
+			test.set(&exact, 4)
+			if _, err := ParseWithLimits([]byte(test.input), exact); err != nil {
+				t.Fatalf("exact reference-expanded boundary failed: %v", err)
+			}
+
+			over := DefaultLimits()
+			test.set(&over, 3)
+			_, err := ParseWithLimits([]byte(test.input), over)
+			if err == nil {
+				t.Fatal("reference-expanded boundary plus one was accepted")
+			}
+			diagnostic, ok := DiagnosticOf(err)
+			if !ok || diagnostic.Code != CodeLimit || diagnostic.Phase != PhaseResolution {
+				t.Fatalf("diagnostic = %#v, want code=%s phase=%s", diagnostic, CodeLimit, PhaseResolution)
+			}
+			if !strings.Contains(diagnostic.Message, test.message) {
+				t.Fatalf("message = %q, want containing %q", diagnostic.Message, test.message)
+			}
+		})
+	}
+}
+
+func TestMaxReferenceWorkAliasEnforcesBudget(t *testing.T) {
+	limits := Limits{MaxReferenceWork: 1}
+	if _, err := ParseWithLimits([]byte(`const base = 1; const copy = base;`), limits); err != nil {
+		t.Fatalf("alias reference boundary failed: %v", err)
+	}
+	_, err := ParseWithLimits([]byte(`const base = 1; const first = base; const second = base;`), limits)
+	if err == nil {
+		t.Fatal("alias reference boundary plus one was accepted")
+	}
+	diagnostic, ok := DiagnosticOf(err)
+	if !ok || diagnostic.Code != CodeReferenceLimit || diagnostic.Phase != PhaseResolution {
+		t.Fatalf("alias reference diagnostic = %#v, want code=%s phase=%s", diagnostic, CodeReferenceLimit, PhaseResolution)
+	}
+
+	canonical := Limits{MaxConstReferenceWork: 1, MaxReferenceWork: 2}
+	if _, err := ParseWithLimits([]byte(`const base = 1; const first = base;`), canonical); err != nil {
+		t.Fatalf("canonical reference boundary failed: %v", err)
+	}
+	if _, err := ParseWithLimits([]byte(`const base = 1; const first = base; const second = base;`), canonical); err == nil {
+		t.Fatal("alias should not widen the canonical reference budget")
+	}
+}
+
+func TestMaxRelatedSpansExactBoundary(t *testing.T) {
+	limits := DefaultLimits()
+	limits.MaxRelatedSpans = 1
+	_, err := ParseWithLimits([]byte(`struct Item { value: int32; } struct Item { other: int32; }`), limits)
+	if err == nil {
+		t.Fatal("duplicate declaration should produce a diagnostic")
+	}
+	diagnostic, ok := DiagnosticOf(err)
+	if !ok {
+		t.Fatal("duplicate declaration diagnostic missing")
+	}
+	if len(diagnostic.Related) != 1 || len(diagnostic.RelatedSpans) != 1 {
+		t.Fatalf("related spans = %#v, want exactly one", diagnostic.RelatedSpans)
+	}
+	if diagnostic.RelatedSpans[0].Label != "first declaration" {
+		t.Fatalf("related label = %q, want first declaration", diagnostic.RelatedSpans[0].Label)
+	}
+}
+
 func TestMaxTokensExactBoundaryCountsTriviaIllegalAndRecovery(t *testing.T) {
 	cases := []struct {
 		name        string

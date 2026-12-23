@@ -68,7 +68,7 @@ pub(crate) fn validate(
                     span,
                     format!("duplicate declaration: {name}"),
                 );
-                if kind == "duplicate-declaration" {
+                if kind == "duplicate-declaration" && limits.max_diagnostics > 0 {
                     if let Some(first_span) = declaration_name_span(first) {
                         error.related.push(RelatedLocation {
                             span: first_span,
@@ -950,6 +950,7 @@ fn check_value_names(
                     locate_key(name, source, span.start, 1).unwrap_or(span),
                     "reference expansion work limit exceeded",
                 );
+                error.kind = ErrorKind::Limit;
                 error.phase = Some("resolution");
                 return Err(error);
             }

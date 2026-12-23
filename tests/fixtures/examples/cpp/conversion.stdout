@@ -1,0 +1,8 @@
+declarations=2
+endpoint=localhost:8080
+exact=1.250e2
+canonical=const endpoint = {host: "localhost", port: 8080};
+const exact = 125;
+union=ShardLookup
+limit=rejected
+diagnostic=reported

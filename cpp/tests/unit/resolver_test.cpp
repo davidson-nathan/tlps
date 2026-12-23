@@ -369,6 +369,37 @@ int main()
     const auto unionBranchLimit = tlps::Parse(unionLimitSource, unionBranchLimitOptions);
     AssertLimitPosition(unionBranchLimit, tlps::ErrorCode::UnionLimit, unionLimitSource.find("bool"), 4);
 
+    const std::string totalFieldLimitSource
+        = "struct Alpha { one = 1; two = 2; }\nstruct Beta { three = 3; four = 4; }";
+    tlps::ParseOptions totalFieldLimitOptions;
+    totalFieldLimitOptions.limits.maxTotalStructFields = 4;
+    assert(tlps::Parse(totalFieldLimitSource, totalFieldLimitOptions));
+    totalFieldLimitOptions.limits.maxTotalStructFields = 3;
+    const auto totalFieldLimit = tlps::Parse(totalFieldLimitSource, totalFieldLimitOptions);
+    AssertLimitPosition(
+        totalFieldLimit, tlps::ErrorCode::InputLimit, totalFieldLimitSource.find("four"),
+        std::string_view("four").size()
+    );
+
+    const std::string totalEnumLimitSource = "enum Alpha: string { one = \"1\"; two = \"2\"; }\n"
+                                             "enum Beta: string { three = \"3\"; four = \"4\"; }";
+    tlps::ParseOptions totalEnumLimitOptions;
+    totalEnumLimitOptions.limits.maxTotalEnumMembers = 4;
+    assert(tlps::Parse(totalEnumLimitSource, totalEnumLimitOptions));
+    totalEnumLimitOptions.limits.maxTotalEnumMembers = 3;
+    const auto totalEnumLimit = tlps::Parse(totalEnumLimitSource, totalEnumLimitOptions);
+    AssertLimitPosition(
+        totalEnumLimit, tlps::ErrorCode::InputLimit, totalEnumLimitSource.find("four"), std::string_view("four").size()
+    );
+
+    const std::string totalUnionLimitSource = "type Alpha = string | int32;\ntype Beta = bool | number;";
+    tlps::ParseOptions totalUnionLimitOptions;
+    totalUnionLimitOptions.limits.maxTotalUnionBranches = 4;
+    assert(tlps::Parse(totalUnionLimitSource, totalUnionLimitOptions));
+    totalUnionLimitOptions.limits.maxTotalUnionBranches = 3;
+    const auto totalUnionLimit = tlps::Parse(totalUnionLimitSource, totalUnionLimitOptions);
+    assert(!totalUnionLimit && totalUnionLimit.Error().front().code == tlps::ErrorCode::UnionLimit);
+
     const std::string typeNodeLimitSource = "const value: tuple<int32, map<string>> = [1, {}];";
     tlps::ParseOptions nestedTypeNodeLimitOptions;
     nestedTypeNodeLimitOptions.limits.maxTypeNodes = 3;

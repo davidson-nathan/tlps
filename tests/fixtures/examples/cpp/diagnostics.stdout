@@ -1,0 +1,8 @@
+tlps: 3:5: duplicate field 'name' in struct 'Item'
+  severity: error
+  code: duplicate-field
+  path: /Item/name
+  related: 2:5
+
+      name: string;
+      ^

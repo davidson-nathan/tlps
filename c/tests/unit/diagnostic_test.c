@@ -4,29 +4,27 @@
 #include <stdint.h>
 #include <string.h>
 
-#define CHECK(expression) \
-    do                    \
-    {                     \
-        if (!(expression)) \
-        {                 \
-            return 1;     \
-        }                 \
+#define CHECK(expression)                                                                                              \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (!(expression))                                                                                             \
+        {                                                                                                              \
+            return 1;                                                                                                  \
+        }                                                                                                              \
     } while (0)
 
 int main(void)
 {
     Tlps_Limits limits;
-    Tlps_DiagnosticList *list = NULL;
-    Tlps_Diagnostic *diagnostic = NULL;
-    const Tlps_Diagnostic *view = NULL;
+    Tlps_DiagnosticList* list = NULL;
+    Tlps_Diagnostic* diagnostic = NULL;
+    const Tlps_Diagnostic* view = NULL;
     Tlps_DiagnosticInfo info = {0};
     Tlps_RelatedSpan related = {0};
-    Tlps_DiagnosticList *bounded_list = NULL;
-    const Tlps_Diagnostic *bounded_view = NULL;
+    Tlps_DiagnosticList* bounded_list = NULL;
+    const Tlps_Diagnostic* bounded_view = NULL;
     Tlps_DiagnosticInfo bounded_info = {0};
-    Tlps_SourceSpan span = {
-        {4u, 2u, 3u},
-        {8u, 2u, 7u}};
+    Tlps_SourceSpan span = {{4u, 2u, 3u}, {8u, 2u, 7u}};
     Tlps_TextView message = {"invalid input", 13u};
     Tlps_TextView path = {"/values/name", 12u};
     Tlps_TextView origin = {"unit", 4u};
@@ -40,64 +38,48 @@ int main(void)
     limits.max_related_spans = 1u;
     limits.max_string_bytes = 128u;
     CHECK(tlps_diagnostic_list_create(NULL, &limits, &list) == TLPS_STATUS_OK);
-    CHECK(tlps_diagnostic_add(list,
-                             TLPS_DIAGNOSTIC_SYNTAX,
-                             TLPS_DIAGNOSTIC_ERROR,
-                             TLPS_DIAGNOSTIC_PHASE_SYNTAX,
-                             span,
-                             message,
-                             path,
-                             origin,
-                             &diagnostic) == TLPS_STATUS_OK);
+    CHECK(
+        tlps_diagnostic_add(
+            list, TLPS_DIAGNOSTIC_SYNTAX, TLPS_DIAGNOSTIC_ERROR, TLPS_DIAGNOSTIC_PHASE_SYNTAX, span, message, path,
+            origin, &diagnostic
+        )
+        == TLPS_STATUS_OK
+    );
     CHECK(diagnostic != NULL);
-    CHECK(tlps_diagnostic_add_related(diagnostic,
-                                      span,
-                                      (Tlps_TextView){"definition", 10u}) ==
-          TLPS_STATUS_OK);
-    CHECK(tlps_diagnostic_add_related(diagnostic,
-                                      span,
-                                      (Tlps_TextView){"second", 6u}) ==
-          TLPS_STATUS_LIMIT_EXCEEDED);
+    CHECK(tlps_diagnostic_add_related(diagnostic, span, (Tlps_TextView){"definition", 10u}) == TLPS_STATUS_OK);
+    CHECK(tlps_diagnostic_add_related(diagnostic, span, (Tlps_TextView){"second", 6u}) == TLPS_STATUS_LIMIT_EXCEEDED);
     CHECK(Tlps_Diagnostic_GetInfo(diagnostic, &info) == TLPS_STATUS_OK);
     CHECK(info.code == TLPS_DIAGNOSTIC_SYNTAX);
     CHECK(info.primary_span.start.byte_offset == 4u);
     CHECK(info.message.length == message.length);
     CHECK(info.path.length == path.length);
-    CHECK(Tlps_Diagnostic_GetRelated(diagnostic, 0u, &related) ==
-          TLPS_STATUS_OK);
+    CHECK(Tlps_Diagnostic_GetRelated(diagnostic, 0u, &related) == TLPS_STATUS_OK);
     CHECK(related.span.start.line == 2u);
     CHECK(related.label.length == 10u);
     CHECK(Tlps_DiagnosticList_Release(list) == TLPS_STATUS_OK);
     list = NULL;
-    CHECK(tlps_diagnostic_list_create(NULL, &limits, &bounded_list) ==
-          TLPS_STATUS_OK);
-    CHECK(tlps_diagnostic_add(bounded_list,
-                             TLPS_DIAGNOSTIC_INVALID_VALUE,
-                             TLPS_DIAGNOSTIC_ERROR,
-                             TLPS_DIAGNOSTIC_PHASE_SYNTAX,
-                             span,
-                             message,
-                             (Tlps_TextView){NULL, 0u},
-                             origin,
-                             NULL) == TLPS_STATUS_OK);
-    CHECK(tlps_diagnostic_add(bounded_list,
-                             TLPS_DIAGNOSTIC_INVALID_VALUE,
-                             TLPS_DIAGNOSTIC_ERROR,
-                             TLPS_DIAGNOSTIC_PHASE_SYNTAX,
-                             span,
-                             message,
-                             (Tlps_TextView){NULL, 0u},
-                             origin,
-                             NULL) == TLPS_STATUS_OK);
-    CHECK(tlps_diagnostic_add(bounded_list,
-                             TLPS_DIAGNOSTIC_INVALID_VALUE,
-                             TLPS_DIAGNOSTIC_ERROR,
-                             TLPS_DIAGNOSTIC_PHASE_SYNTAX,
-                             span,
-                             message,
-                             (Tlps_TextView){NULL, 0u},
-                             origin,
-                             NULL) == TLPS_STATUS_OK);
+    CHECK(tlps_diagnostic_list_create(NULL, &limits, &bounded_list) == TLPS_STATUS_OK);
+    CHECK(
+        tlps_diagnostic_add(
+            bounded_list, TLPS_DIAGNOSTIC_INVALID_VALUE, TLPS_DIAGNOSTIC_ERROR, TLPS_DIAGNOSTIC_PHASE_SYNTAX, span,
+            message, (Tlps_TextView){NULL, 0u}, origin, NULL
+        )
+        == TLPS_STATUS_OK
+    );
+    CHECK(
+        tlps_diagnostic_add(
+            bounded_list, TLPS_DIAGNOSTIC_INVALID_VALUE, TLPS_DIAGNOSTIC_ERROR, TLPS_DIAGNOSTIC_PHASE_SYNTAX, span,
+            message, (Tlps_TextView){NULL, 0u}, origin, NULL
+        )
+        == TLPS_STATUS_OK
+    );
+    CHECK(
+        tlps_diagnostic_add(
+            bounded_list, TLPS_DIAGNOSTIC_INVALID_VALUE, TLPS_DIAGNOSTIC_ERROR, TLPS_DIAGNOSTIC_PHASE_SYNTAX, span,
+            message, (Tlps_TextView){NULL, 0u}, origin, NULL
+        )
+        == TLPS_STATUS_OK
+    );
     CHECK(Tlps_DiagnosticList_Count(bounded_list, &count) == TLPS_STATUS_OK);
     CHECK(count == 3u);
     CHECK(Tlps_DiagnosticList_At(bounded_list, 2u, &view) == TLPS_STATUS_OK);
@@ -113,21 +95,16 @@ int main(void)
     }
     CHECK(Tlps_DiagnosticList_Release(bounded_list) == TLPS_STATUS_OK);
     bounded_list = NULL;
-    CHECK(tlps_diagnostic_list_create(NULL, &limits, &bounded_list) ==
-          TLPS_STATUS_OK);
-    CHECK(tlps_diagnostic_add(bounded_list,
-                             TLPS_DIAGNOSTIC_INVALID_VALUE,
-                             TLPS_DIAGNOSTIC_ERROR,
-                             TLPS_DIAGNOSTIC_PHASE_SYNTAX,
-                             span,
-                             (Tlps_TextView){long_message, sizeof(long_message)},
-                             (Tlps_TextView){NULL, 0u},
-                             origin,
-                             NULL) == TLPS_STATUS_OK);
-    CHECK(Tlps_DiagnosticList_At(bounded_list, 0u, &bounded_view) ==
-          TLPS_STATUS_OK);
-    CHECK(Tlps_Diagnostic_GetInfo(bounded_view, &bounded_info) ==
-          TLPS_STATUS_OK);
+    CHECK(tlps_diagnostic_list_create(NULL, &limits, &bounded_list) == TLPS_STATUS_OK);
+    CHECK(
+        tlps_diagnostic_add(
+            bounded_list, TLPS_DIAGNOSTIC_INVALID_VALUE, TLPS_DIAGNOSTIC_ERROR, TLPS_DIAGNOSTIC_PHASE_SYNTAX, span,
+            (Tlps_TextView){long_message, sizeof(long_message)}, (Tlps_TextView){NULL, 0u}, origin, NULL
+        )
+        == TLPS_STATUS_OK
+    );
+    CHECK(Tlps_DiagnosticList_At(bounded_list, 0u, &bounded_view) == TLPS_STATUS_OK);
+    CHECK(Tlps_Diagnostic_GetInfo(bounded_view, &bounded_info) == TLPS_STATUS_OK);
     CHECK(bounded_info.message.length <= 128u);
     CHECK(Tlps_DiagnosticList_Release(bounded_list) == TLPS_STATUS_OK);
 
@@ -167,5 +144,12 @@ int main(void)
     CHECK(limits.max_conversion_nodes != 0u);
     CHECK(limits.max_number_digits != 0u);
     CHECK(limits.max_number_exponent > 0);
+
+    CHECK(Tlps_Limits_Init(&limits) == TLPS_STATUS_OK);
+    limits.max_diagnostics = 0u;
+    limits.max_diagnostic_records = 3u;
+    CHECK(tlps_limits_normalize(&limits, &limits) == TLPS_STATUS_OK);
+    CHECK(limits.max_diagnostics == 3u);
+    CHECK(limits.max_diagnostic_records == 3u);
     return 0;
 }

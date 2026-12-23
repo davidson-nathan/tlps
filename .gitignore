@@ -14,6 +14,7 @@ coverage.html
 
 # Native build directories
 /c/build/
+/c/build-shared/
 /c/build-sanitize/
 /c/build-fuzz/
 /cpp/build/
@@ -23,6 +24,11 @@ coverage.html
 /rust/fuzz/target/
 /rust/fuzz/corpus/
 /rust/fuzz/artifacts/
+/bindings/tests/build/
+/bindings/javascript/build/
+/bindings/javascript/prebuilds/
+__pycache__/
+*.py[cod]
 
 # Dependency directories
 vendor/

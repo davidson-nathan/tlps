@@ -58,6 +58,10 @@ static int test_version_and_capabilities(void)
     CHECK(Tlps_Status_GetInfo(TLPS_STATUS_VERSION_MISMATCH, &status_info) ==
           TLPS_STATUS_OK);
     CHECK(status_info.name.length != 0u);
+    CHECK(Tlps_Status_GetInfo((Tlps_Status)9999, &status_info) ==
+          TLPS_STATUS_INVALID_ARGUMENT);
+    CHECK(status_info.status == (Tlps_Status)9999);
+    CHECK(status_info.name.data == NULL && status_info.name.length == 0u);
     return 0;
 }
 

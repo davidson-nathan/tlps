@@ -254,6 +254,22 @@ func TestResolveArrayIndexDiagnosticPath(t *testing.T) {
 	}
 }
 
+func TestAddRelatedHonorsMaxRelatedSpanBudget(t *testing.T) {
+	r := &resolver{limits: normalizeLimits(Limits{MaxRelatedSpans: 1})}
+	diagnostic := &Diagnostic{}
+	r.addRelated(diagnostic, lexer.Span{}, "first")
+	if len(diagnostic.Related) != 1 {
+		t.Fatalf("related spans after first = %d, want 1", len(diagnostic.Related))
+	}
+	r.addRelated(diagnostic, lexer.Span{}, "second")
+	if len(diagnostic.Related) != 1 {
+		t.Fatalf("related spans after over-boundary = %d, want 1", len(diagnostic.Related))
+	}
+	if diagnostic.Related[0].Label != "first" {
+		t.Fatalf("related label = %q, want first", diagnostic.Related[0].Label)
+	}
+}
+
 func TestResolveDiagnosticCapAddsOneDeterministicTruncationRecord(t *testing.T) {
 	doc := &ast.Document{
 		Source:    []byte("bad input"),

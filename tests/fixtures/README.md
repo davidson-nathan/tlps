@@ -6,6 +6,13 @@ canonical-encoding behavior. The language rules remain normative in the
 [TLPS Language Specification](../../docs/tlps-language-specification.md); a
 fixture records a tested case and does not replace that specification.
 
+## Example output fixtures
+
+`tests/fixtures/examples/<language>/<example>.stdout` stores the exact
+expected standard output of runnable documentation examples. C and C++ compare
+these files through CTest, and Rust compares them in its integration tests.
+Go examples retain their expected output in `go/examples_test.go`.
+
 ## Fixture groups
 
 Specification fixtures are grouped by purpose:

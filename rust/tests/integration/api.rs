@@ -226,6 +226,46 @@ fn key_byte_budget_is_cumulative_and_inclusive() {
 }
 
 #[test]
+fn diagnostics_limit_bounds_related_locations_without_changing_primary_error() {
+    let error = Document::parse_with_limits(
+        "const value = 1; const value = 2;",
+        tlps::Limits {
+            max_diagnostics: 0,
+            ..tlps::Limits::default()
+        },
+    )
+    .unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::Semantic);
+    assert_eq!(error.code, "TLPS3001");
+    assert_eq!(error.category, "duplicate-declaration");
+    assert!(error.related.is_empty());
+
+    let error = Document::parse("const value = 1; const value = 2;").unwrap_err();
+    assert_eq!(error.related.len(), 1);
+    assert_eq!(error.related[0].label, "first declaration");
+}
+
+#[test]
+fn reference_work_limit_is_inclusive() {
+    let source = "const first = 1; const second = 2; const values = [first, second];";
+    let exact = tlps::Limits {
+        max_reference_work: 2,
+        ..tlps::Limits::default()
+    };
+    assert!(Document::parse_with_limits(source, exact).is_ok());
+
+    let below = tlps::Limits {
+        max_reference_work: 1,
+        ..tlps::Limits::default()
+    };
+    let error = Document::parse_with_limits(source, below).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Limit);
+    assert_eq!(error.code, "TLPS7008");
+    assert_eq!(error.category, "resource-limit");
+}
+
+#[test]
 fn schemas_expose_declaration_order_and_fields() {
     let doc = Document::parse("struct Box { value: string }").unwrap();
     let schema = doc.schema("Box").unwrap();
