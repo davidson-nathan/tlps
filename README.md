@@ -1,4 +1,4 @@
-# 🌷 tlps - Typed Language for Portable Schemas
+<h1><img src="icons/tlps-language-heading.png" alt="" width="36" height="54" align="middle"> tlps - Typed Language for Portable Schemas</h1>
 
 > **Declarative, schema-driven data format**
 

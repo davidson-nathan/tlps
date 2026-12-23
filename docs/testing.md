@@ -15,6 +15,21 @@ runners. The shared directory remains named `tests/fixtures/fuzz/` because its
 contents are the seed corpus. Engine-driven input mutation belongs only to the
 `fuzz` category.
 
+## Local test and CI commands
+
+Run `make test` for the C, C++, Go, Rust, Python, and JavaScript suites.
+The summary points to logs in `build/tests/logs/`. Set `VERBOSE=1` to stream
+suite output. The individual `test-*` targets remain available, and
+`make test-native` runs the native language suites directly.
+
+Before pushing, run `make test && make ci`. The CI target runs the
+host-compatible build, vet, and fuzz smoke checks without repeating `make test`.
+It also builds a host SDK archive, compiles consumers against the extracted SDK,
+and packs and tests the JavaScript package from an isolated offline consumer.
+Artifacts and logs are retained under `build/ci/`. Optional analysis and native
+fuzzing depend on available tools. Rust fuzzing uses the local Cargo cache in
+offline mode. Other platform artifacts and publication remain CI workflow tasks.
+
 ## Shared specification fixtures
 
 The four groups under `tests/fixtures/spec/` are `valid`, `invalid`,

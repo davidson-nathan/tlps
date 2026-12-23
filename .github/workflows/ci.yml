@@ -35,8 +35,8 @@ jobs:
       - name: Build
         run: make build
 
-      - name: Run tests
-        run: make test
+      - name: Run native tests
+        run: make test-native
 
       - name: Test Python binding
         run: make test-bindings-python

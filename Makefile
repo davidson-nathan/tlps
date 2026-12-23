@@ -1,6 +1,8 @@
 # Root orchestration for the native TLPS implementations.
 
 GO := go
+PYTHON ?= python3
+VERBOSE ?= 0
 GO_DIR := go
 CMAKE := cmake
 C_BUILD_DIR := c/build
@@ -78,7 +80,11 @@ build-rust:
 .PHONY: test test-all test-go test-c test-c-shared test-bindings test-bindings-abi test-bindings-python test-bindings-js test-bindings-js-native test-bindings-typed test-bindings-js-package test-bindings-js-package-local test-bindings-pack test-c-spec test-c-seed-regression test-cpp test-rust test-short test-coverage
 test: test-all
 
-test-all: test-go test-c test-cpp test-rust
+test-all:
+	@$(PYTHON) scripts/test-report.py --make "$(MAKE)" $(if $(filter 1,$(VERBOSE)),--verbose,)
+
+.PHONY: test-native test-c-local test-python-local test-javascript-local
+test-native: test-go test-c test-cpp test-rust
 
 test-go:
 	$(GO) -C $(GO_DIR) test -race -count=1 ./...
@@ -148,9 +154,9 @@ fuzz-smoke:
 
 fuzz-go:
 	@mkdir -p $(FUZZ_WORK_DIR)/go
-	$(GO) -C $(GO_DIR) test ./fuzz -run '^$$' -fuzz '^FuzzLexer$$' -fuzztime $(FUZZ_SECONDS)s -test.fuzzcachedir=$(CURDIR)/$(FUZZ_WORK_DIR)/go
-	$(GO) -C $(GO_DIR) test ./fuzz -run '^$$' -fuzz '^FuzzParser$$' -fuzztime $(FUZZ_SECONDS)s -test.fuzzcachedir=$(CURDIR)/$(FUZZ_WORK_DIR)/go
-	$(GO) -C $(GO_DIR) test ./fuzz -run '^$$' -fuzz '^FuzzMarshal$$' -fuzztime $(FUZZ_SECONDS)s -test.fuzzcachedir=$(CURDIR)/$(FUZZ_WORK_DIR)/go
+	$(GO) -C $(GO_DIR) test ./fuzz -run '^$$' -fuzz '^FuzzLexer$$' -fuzztime $(FUZZ_SECONDS)s -parallel=2 -test.fuzzcachedir=$(CURDIR)/$(FUZZ_WORK_DIR)/go
+	$(GO) -C $(GO_DIR) test ./fuzz -run '^$$' -fuzz '^FuzzParser$$' -fuzztime $(FUZZ_SECONDS)s -parallel=2 -test.fuzzcachedir=$(CURDIR)/$(FUZZ_WORK_DIR)/go
+	$(GO) -C $(GO_DIR) test ./fuzz -run '^$$' -fuzz '^FuzzMarshal$$' -fuzztime $(FUZZ_SECONDS)s -parallel=2 -test.fuzzcachedir=$(CURDIR)/$(FUZZ_WORK_DIR)/go
 
 fuzz-c:
 	$(CMAKE) -S c/fuzz -B $(C_FUZZ_BUILD_DIR) -DCMAKE_BUILD_TYPE=Debug \
@@ -255,3 +261,27 @@ help:
 		'staticcheck    Run Go static analysis' \
 		'check          Run formatting, vet, and tests' \
 		'clean          Remove build artifacts'
+
+# Local suites used by the test report.
+test-c-local: test-c test-bindings-abi
+
+test-python-local: test-bindings-python
+
+test-javascript-local: test-bindings-js test-bindings-js-native typecheck-bindings test-bindings-typed test-bindings-js-package-local
+
+.PHONY: ci
+ci:
+	$(MAKE) build
+	$(MAKE) vet
+	bash scripts/ci-check.sh
+	$(MAKE) ci-release
+
+.PHONY: ci-release ci-native ci-package
+ci-release: build-bindings-js
+	bash scripts/ci-release.sh all
+
+ci-native:
+	bash scripts/ci-release.sh native
+
+ci-package: build-bindings-js
+	bash scripts/ci-release.sh package

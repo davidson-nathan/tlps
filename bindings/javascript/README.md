@@ -32,6 +32,8 @@ copies. The package target checks the packed tarball contents and entry points,
 `typecheck-bindings` checks the declarations with `tsc --noEmit`, and
 `test-bindings-typed` runs the typed codec suite.
 
+See [the TypeScript example](examples/basic.ts) for a complete package consumer.
+
 ## Parsing and canonical output
 
 ```js

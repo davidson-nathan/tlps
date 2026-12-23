@@ -51,3 +51,9 @@ dev/*
 !dev/docs/
 /tmp
 .shiji/
+
+# Local test reports
+/build/tests/
+
+# Local CI release artifacts
+/build/ci/
