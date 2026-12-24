@@ -106,6 +106,14 @@ documents are confined to one thread at a time, while separate contexts may run
 concurrently. See the [bindings guide](bindings/README.md) for package
 inventory, readiness status, and the ABI threading contract.
 
+### Visual Studio Code
+
+The VS Code extension provides TLPS language support for `.tlps` documents,
+including validation, formatting, navigation, completions, quick fixes, and a
+Schema Explorer. See the [extension guide](editors/vscode/README.md) for its
+features and settings, and the [development guide](editors/vscode/DEVELOPMENT.md)
+for installation, tests, and platform-specific VSIX packaging.
+
 ---
 
 ## 📄 File Extension

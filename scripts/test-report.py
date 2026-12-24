@@ -16,6 +16,7 @@ SUITES = (
     ("Rust", "test-rust"),
     ("Python", "test-python-local"),
     ("JavaScript", "test-javascript-local"),
+    ("VS Code", "test-vscode"),
 )
 
 

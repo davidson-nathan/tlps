@@ -24,7 +24,7 @@ CPP_FORMAT_FILES := $(wildcard cpp/*.cpp cpp/*.hpp cpp/*.h) $(shell find $(CPP_F
 
 .DEFAULT_GOAL := test
 
-.PHONY: all build build-all build-go build-c build-c-shared build-bindings build-bindings-abi build-bindings-js build-c-spec build-c-seed-regression build-cpp build-rust typecheck-bindings package-bindings test-bindings-js-package test-bindings-pack
+.PHONY: all build build-all build-go build-c build-c-shared build-bindings build-bindings-abi build-bindings-js build-c-spec build-c-seed-regression build-cpp build-rust typecheck-bindings package-bindings test-bindings-js-package test-bindings-pack install-vscode package-vscode package-vscode-all dev-vscode
 all: test
 
 build: build-all
@@ -77,7 +77,7 @@ build-cpp:
 build-rust:
 	@if test -f rust/Cargo.toml; then cargo build --manifest-path rust/Cargo.toml; fi
 
-.PHONY: test test-all test-go test-c test-c-shared test-bindings test-bindings-abi test-bindings-python test-bindings-js test-bindings-js-native test-bindings-typed test-bindings-js-package test-bindings-js-package-local test-bindings-pack test-c-spec test-c-seed-regression test-cpp test-rust test-short test-coverage
+.PHONY: test test-all test-go test-c test-c-shared test-bindings test-bindings-abi test-bindings-python test-bindings-js test-bindings-js-native test-bindings-typed test-bindings-js-package test-bindings-js-package-local test-bindings-pack test-c-spec test-c-seed-regression test-cpp test-rust test-short test-coverage test-vscode test-vscode-host
 test: test-all
 
 test-all:
@@ -121,6 +121,30 @@ test-bindings-pack: test-bindings-js-package
 
 test-bindings-typed:
 	node --test bindings/javascript/tests/types.test.ts bindings/javascript/tests/codec.test.ts bindings/javascript/tests/spec.test.ts
+
+test-vscode: install-vscode build-bindings-js
+	npm --prefix editors/vscode run compile
+	node --test editors/vscode/out/test/*.test.js
+
+test-vscode-host: install-vscode build-bindings-js
+	npm --prefix editors/vscode run compile
+	node editors/vscode/out/test/run-host.js
+
+install-vscode:
+	npm --prefix editors/vscode ci
+
+package-vscode: build-bindings-js
+	npm --prefix editors/vscode run compile
+	node editors/vscode/package.mjs $(if $(VS_CODE_TARGET),--target $(VS_CODE_TARGET),) $(if $(VS_CODE_VERSION),--version $(VS_CODE_VERSION),)
+
+package-vscode-all: build-bindings-js
+	npm --prefix editors/vscode run compile
+	@for target in linux-x64 linux-arm64 darwin-x64 darwin-arm64 win32-x64; do \
+		node editors/vscode/package.mjs --target "$$target" $(if $(VS_CODE_VERSION),--version $(VS_CODE_VERSION),) || exit 1; \
+	done
+
+dev-vscode:
+	npm --prefix editors/vscode run watch
 
 test-bindings: build-bindings test-bindings-abi test-bindings-python test-bindings-js test-bindings-js-native typecheck-bindings test-bindings-typed test-bindings-js-package-local
 
@@ -240,6 +264,12 @@ help:
 		'build-c-seed-regression Build the C seed regression tests' \
 		'build-bindings Build the optional binding components (C ABI, JavaScript)' \
 		'build-bindings-js Build and stage the host JavaScript prebuild' \
+		'install-vscode Install VS Code extension development dependencies' \
+		'test-vscode Run VS Code extension unit tests' \
+		'test-vscode-host Run VS Code extension-host tests' \
+		'package-vscode Package a VSIX for VS_CODE_TARGET or the host' \
+		'package-vscode-all Package VSIX files for all supported targets' \
+		'dev-vscode Watch and compile extension TypeScript sources' \
 		'typecheck-bindings Type-check the JavaScript package declarations' \
 		'package-bindings Pack the @nathansan/tlps npm artifact' \
 		'test           Test all available implementations' \

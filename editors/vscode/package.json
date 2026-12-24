@@ -1,0 +1,170 @@
+{
+  "name": "tlps",
+  "displayName": "TLPS",
+  "description": "Language support for Typed Language for Portable Schemas",
+  "version": "0.1.0",
+  "publisher": "nathansan",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nathansandev/tlps.git"
+  },
+  "type": "commonjs",
+  "icon": "icons/tlps-language.png",
+  "engines": {
+    "vscode": "^1.150.0"
+  },
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    }
+  },
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onLanguage:tlps"
+  ],
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "tlps",
+        "aliases": [
+          "TLPS",
+          "Typed Language for Portable Schemas"
+        ],
+        "extensions": [
+          ".tlps"
+        ],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./icons/tlps-light-tab.png",
+          "dark": "./icons/tlps-dark-tab.png"
+        }
+      }
+    ],
+    "semanticTokenScopes": [
+      {
+        "language": "tlps",
+        "scopes": {
+          "variable": "variable",
+          "property": "property",
+          "struct": "entity.name.type.struct",
+          "type": "entity.name.type",
+          "enum": "entity.name.type.enum",
+          "enumMember": "constant.other.enum"
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "tlps",
+        "scopeName": "source.tlps",
+        "path": "./syntaxes/tlps.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "tlps",
+        "path": "./snippets/tlps.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "tlps.validate",
+        "title": "TLPS: Validate Document"
+      },
+      {
+        "command": "tlps.format",
+        "title": "TLPS: Format Document"
+      },
+      {
+        "command": "tlps.copyCanonical",
+        "title": "TLPS: Copy Canonical Schema"
+      },
+      {
+        "command": "tlps.showEngineStatus",
+        "title": "TLPS: Show Engine Status"
+      },
+      {
+        "command": "tlps.restartEngine",
+        "title": "TLPS: Restart Engine"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "tlps",
+          "title": "TLPS",
+          "icon": "icons/tlps-language.png"
+        }
+      ]
+    },
+    "views": {
+      "tlps": [
+        {
+          "id": "tlps.schemaExplorer",
+          "name": "Schema Explorer",
+          "when": "editorLangId == tlps"
+        }
+      ]
+    },
+    "menus": {
+      "editor/title": [
+        {
+          "command": "tlps.validate",
+          "when": "editorLangId == tlps",
+          "group": "navigation"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "editor.action.quickFix",
+          "when": "editorLangId == tlps && editorHasCodeActionsProvider",
+          "group": "1_modification"
+        },
+        {
+          "command": "tlps.copyCanonical",
+          "when": "editorLangId == tlps",
+          "group": "1_modification"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "TLPS",
+      "properties": {
+        "tlps.engine.maxDocumentBytes": {
+          "type": "number",
+          "default": 131072,
+          "minimum": 1,
+          "description": "Maximum UTF-8 document size analyzed by the TLPS engine. Syntax-based editor features also have a fixed 2 MiB limit."
+        }
+      }
+    },
+    "configurationDefaults": {
+      "[tlps]": {
+        "editor.wordBasedSuggestions": false,
+        "editor.defaultFormatter": "nathansan.tlps",
+        "editor.semanticHighlighting.enabled": true
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "test:host": "node out/test/run-host.js",
+    "watch": "tsc -watch -p ."
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "^1.150.0",
+    "@vscode/vsce": "3.9.2",
+    "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "minimatch": "^9.0.5"
+  }
+}

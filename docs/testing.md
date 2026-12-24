@@ -69,6 +69,7 @@ require a nightly toolchain. CI attempts the Rust fuzz package build and reports
 ## Implementation test guides
 
 - [JavaScript and TypeScript package tests](../bindings/javascript/README.md)
+- [Visual Studio Code extension tests](../editors/vscode/DEVELOPMENT.md)
 - [Go fuzz targets and seed corpus](../go/fuzz/README.md)
 - [C implementation tests](../c/README.md)
 - [C fuzz targets](../c/fuzz/README.md)
@@ -77,5 +78,11 @@ require a nightly toolchain. CI attempts the Rust fuzz package build and reports
 - [Rust implementation tests](../rust/README.md)
 - [Rust seed regression](../rust/fuzz/README.md)
 - [Rust libFuzzer targets](../rust/fuzz/README.md)
+
+The VS Code extension has two test targets. `make test-vscode` compiles the
+extension and runs grammar, icon, and packaged-runtime dependency tests.
+`make test-vscode-host` compiles and runs tests in the Visual Studio Code
+extension host. After compilation, the documentation contract test can be run
+directly with `node --test editors/vscode/out/test/docs.test.js`.
 
 Last reviewed: 2026-12-23

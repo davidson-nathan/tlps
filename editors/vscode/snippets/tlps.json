@@ -1,0 +1,62 @@
+{
+  "Constant declaration": {
+    "prefix": "tlps-const",
+    "body": [
+      "const ${1:name} = ${2:value};"
+    ],
+    "description": "Declare an untyped constant"
+  },
+  "Typed constant declaration": {
+    "prefix": "tlps-const-typed",
+    "body": [
+      "const ${1:name}: ${2:type} = ${3:value};"
+    ],
+    "description": "Declare a typed constant"
+  },
+  "Struct declaration": {
+    "prefix": "tlps-struct",
+    "body": [
+      "struct ${1:Name} {",
+      "\t${2:field}: ${3:type}",
+      "}"
+    ],
+    "description": "Declare a struct type"
+  },
+  "Type declaration": {
+    "prefix": "tlps-type",
+    "body": [
+      "type ${1:Name} = ${2:type};"
+    ],
+    "description": "Declare a type alias"
+  },
+  "Union declaration": {
+    "prefix": "tlps-union",
+    "body": [
+      "type ${1:Name} = ${2:First} | ${3:Second};"
+    ],
+    "description": "Declare a union type"
+  },
+  "Enum declaration": {
+    "prefix": "tlps-enum",
+    "body": [
+      "enum ${1:Name}: ${2:string} {",
+      "\t${3:Member} = \"${4:value}\"",
+      "}"
+    ],
+    "description": "Declare an enum"
+  },
+  "Default selector": {
+    "prefix": "tlps-default",
+    "body": [
+      "default ${1:constant};"
+    ],
+    "description": "Select the document default"
+  },
+  "Collection type": {
+    "prefix": "tlps-collection",
+    "body": [
+      "${1|array,map,tuple|}<${2:type}>"
+    ],
+    "description": "Insert a collection type"
+  }
+}

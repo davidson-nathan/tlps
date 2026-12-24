@@ -50,6 +50,16 @@ headers or link private implementation objects.
   target `linux-x64-gnu`, `linux-arm64-gnu`, `darwin-arm64`, `darwin-x64`, and `win32-x64`; musl
   Linux is unsupported. The Node-API addon lives in `javascript/native/`.
 
+## Editor integration
+
+The Visual Studio Code extension is maintained separately under
+[`../editors/vscode/`](../editors/vscode/). Its native engine packaging uses the
+JavaScript binding prebuilds, so extension VSIX packaging depends on the
+corresponding files under `javascript/prebuilds/`. See the
+[extension guide](../editors/vscode/README.md) for editor features and supported
+targets, and its [development guide](../editors/vscode/DEVELOPMENT.md) for
+package and test commands.
+
 ## Build and test
 
 All targets run from the repository root:

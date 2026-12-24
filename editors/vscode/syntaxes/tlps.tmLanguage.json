@@ -1,0 +1,86 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "TLPS",
+  "scopeName": "source.tlps",
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#constants"
+    },
+    {
+      "include": "#types"
+    },
+    {
+      "include": "#identifiers"
+    },
+    {
+      "include": "#punctuation"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.tlps",
+          "begin": "//",
+          "end": "$"
+        },
+        {
+          "name": "comment.block.tlps",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "strings": {
+      "name": "string.quoted.double.tlps",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.tlps",
+          "match": "\\\\(?:[\"\\\\/bfnrt]|x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8})"
+        },
+        {
+          "name": "invalid.illegal.escape.tlps",
+          "match": "\\\\."
+        }
+      ]
+    },
+    "numbers": {
+      "name": "constant.numeric.tlps",
+      "match": "-?[0-9]+(?:_[0-9]+)*(?:\\.[0-9]+(?:_[0-9]+)*)?(?:[eE][+-]?[0-9]+(?:_[0-9]+)*)?"
+    },
+    "keywords": {
+      "name": "keyword.control.tlps",
+      "match": "\\b(?:const|struct|type|enum|default)\\b"
+    },
+    "constants": {
+      "name": "constant.language.tlps",
+      "match": "\\b(?:null|true|false)\\b"
+    },
+    "types": {
+      "name": "support.type.builtin.tlps",
+      "match": "\\b(?:any|bool|string|number|int8|int16|int32|int64|uint8|uint16|uint32|uint64|float32|float64|optional|array|map|tuple)\\b"
+    },
+    "identifiers": {
+      "name": "variable.other.tlps",
+      "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b"
+    },
+    "punctuation": {
+      "name": "punctuation.separator.tlps",
+      "match": "[=:!|<>;,{}\\[\\]]"
+    }
+  }
+}

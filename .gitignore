@@ -4,6 +4,13 @@
 *.dll
 *.so
 *.dylib
+*.o
+*.obj
+*.a
+*.lib
+*.pdb
+*.ilk
+*.dSYM/
 
 # Test binary, built with `go test -c`
 *.test
@@ -30,6 +37,71 @@ coverage.html
 __pycache__/
 *.py[cod]
 
+# Build outputs and tool caches
+build/
+dist/
+target/
+out/
+*.tsbuildinfo
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake
+compile_commands.json
+.cache/
+
+# JavaScript and TypeScript
+node_modules/
+/editors/vscode/node_modules/
+.pnpm-store/
+.npm/
+.yarn/cache/
+.yarn/unplugged/
+.pnp.*
+.next/
+.nuxt/
+.svelte-kit/
+.turbo/
+.parcel-cache/
+*.vsix
+/editors/vscode/*.vsix
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Python environments, packaging and test tools
+.venv/
+venv/
+.tox/
+.nox/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+*.egg-info/
+.eggs/
+*.egg
+.coverage
+.coverage.*
+htmlcov/
+
+# Rust and Go
+*.rlib
+*.rmeta
+*.profraw
+*.profdata
+*.coverprofile
+
+# Other compiled artifacts and test reports
+*.class
+*.jar
+*.war
+*.gcda
+*.gcno
+*.gcov
+coverage/
+
 # Dependency directories
 vendor/
 
@@ -54,6 +126,8 @@ dev/*
 
 # Local test reports
 /build/tests/
+/build/packages/
+/build/staging/
 
 # Local CI release artifacts
 /build/ci/

@@ -99,6 +99,11 @@ jobs:
           pattern: release-sdk-*
           path: dist
           merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: vscode-vsix-*
+          path: dist
+          merge-multiple: true
       - name: Publish verified release assets
         working-directory: dist
         env:
@@ -109,10 +114,13 @@ jobs:
           for target in linux-x64-gnu linux-arm64-gnu darwin-arm64 darwin-x64 win32-x64; do
             test -s "tlps-sdk-$target.tar.gz"
           done
-          sha256sum -- *.tgz *.tar.gz > SHA256SUMS
+          shopt -s nullglob
+          vsix=( *.vsix )
+          [[ ${#vsix[@]} == 5 ]]
+          sha256sum -- *.tgz *.tar.gz "${vsix[@]}" > SHA256SUMS
           args=()
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then args+=(--prerelease); fi
-          gh release create "$GITHUB_REF_NAME" --verify-tag --notes-file ../release-notes.md "${args[@]}" ./*.tgz ./*.tar.gz SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --notes-file ../release-notes.md "${args[@]}" ./*.tgz ./*.tar.gz "${vsix[@]}" SHA256SUMS
 
   npm:
     needs: release
@@ -148,3 +156,34 @@ jobs:
             [[ "$channel" != latest ]]
           fi
           npm publish "./$package" --access public --provenance --ignore-scripts --tag "$channel"
+
+  vscode:
+    if: github.event_name != 'workflow_dispatch' && !contains(github.ref_name, '-')
+    needs: release
+    environment: vscode-marketplace
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: vscode-vsix-*
+          path: dist
+          merge-multiple: true
+      - name: Publish verified VSIX packages with Marketplace trusted publishing
+        working-directory: dist
+        run: |
+          shopt -s nullglob
+          packages=( *.vsix )
+          [[ ${#packages[@]} == 5 ]]
+          for package in "${packages[@]}"; do
+            npx --yes @vscode/vsce@4.0.0 publish --packagePath "$package" --oidc
+          done
