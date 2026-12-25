@@ -3,7 +3,7 @@ package parser
 import (
 	"fmt"
 
-	"github.com/nathansandev/tlps/go/lexer"
+	"github.com/davidson-nathan/tlps/go/lexer"
 )
 
 // Parser builds an error-tolerant CST from a lossless token stream.

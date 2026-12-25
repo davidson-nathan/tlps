@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/nathansandev/tlps/cmd/tlps/query"
+	"github.com/davidson-nathan/tlps/cmd/tlps/query"
 )
 
 func encodeTLPS(value query.Value, maxBytes int64) ([]byte, error) {

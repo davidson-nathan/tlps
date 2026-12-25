@@ -1,6 +1,8 @@
 {
   "name": "@nathansan/tlps",
-  "repository": { "type": "git", "url": "git+https://github.com/nathansandev/tlps.git", "directory": "bindings/javascript" },
+  "repository": { "type": "git", "url": "git+https://github.com/davidson-nathan/tlps.git", "directory": "bindings/javascript" },
+  "homepage": "https://github.com/davidson-nathan/tlps#readme",
+  "bugs": { "url": "https://github.com/davidson-nathan/tlps/issues" },
   "version": "0.1.0",
   "type": "module",
   "license": "Apache-2.0",

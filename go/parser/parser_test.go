@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nathansandev/tlps/go/lexer"
+	"github.com/davidson-nathan/tlps/go/lexer"
 )
 
 func TestParseValidDeclarationsAndValues(t *testing.T) {

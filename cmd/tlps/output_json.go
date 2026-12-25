@@ -8,7 +8,7 @@ import (
 	"sort"
 	"unicode/utf8"
 
-	"github.com/nathansandev/tlps/cmd/tlps/query"
+	"github.com/davidson-nathan/tlps/cmd/tlps/query"
 )
 
 type jsonOptions struct {

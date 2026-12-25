@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nathansandev/tlps/go/lexer"
+	"github.com/davidson-nathan/tlps/go/lexer"
 )
 
 // DiagnosticSeverity identifies the severity of a diagnostic record.

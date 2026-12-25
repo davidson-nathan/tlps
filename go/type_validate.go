@@ -1,6 +1,6 @@
 package tlps
 
-import "github.com/nathansandev/tlps/go/lexer"
+import "github.com/davidson-nathan/tlps/go/lexer"
 
 // This file contains root-owned semantic comparison and view-copy helpers.
 // Type inference and validation belong exclusively to go/resolver.

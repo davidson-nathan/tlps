@@ -1,0 +1,34 @@
+# Changelog
+
+Release notes for TLPS are listed in reverse chronological order.
+
+## [0.2.2] (2026-07-09)
+
+### Added
+- Accept trailing commas in collections.
+- Accumulate decoding errors to report multiple problems.
+
+## [0.2.1] (2026-06-05)
+
+### Added
+- Support struct definitions and schema validation.
+
+## [0.2.0] (2026-06-05)
+
+### Changed
+- Rename tlpconfig to tlps and adopt the .tlps schema format.
+- Rename object terminology to map in the Go API.
+
+### Fixed
+- Resolve lint findings and remove unused code.
+
+## [0.1.1] (2026-05-24)
+
+### Added
+- Support hyphenated identifiers and quoted object keys.
+
+## [0.1.0] (2026-05-24)
+
+### Added
+- Provide declarative .tlpc configuration parsing and Go struct mapping.
+- Add marshaling and unmarshaling APIs with strict number handling and error context.

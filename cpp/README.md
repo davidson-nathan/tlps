@@ -98,12 +98,6 @@ Each example is a standalone, runnable program built by CMake.
 | `examples/unions.cpp` | Object-union discriminator metadata and conversion to a labeled `std::variant`. |
 | `examples/limits.cpp` | Parse and conversion resource limits and their error codes. |
 | `examples/diagnostics.cpp` | Structured duplicate-field diagnostics, related source spans, and rendered context. |
-
-## Tests
-
-Run the C++ implementation suite with `make test-cpp` from the repository
-root. The suite includes the shared specification fixtures and integration
-corpus checks.
 | `examples/canonical.cpp` | Canonical formatting of declarations and values. |
 
 ## Ownership and errors

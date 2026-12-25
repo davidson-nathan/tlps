@@ -6,8 +6,8 @@ import (
 	"reflect"
 	"strings"
 
-	tlps "github.com/nathansandev/tlps/go"
-	"github.com/nathansandev/tlps/go/lexer"
+	tlps "github.com/davidson-nathan/tlps/go"
+	"github.com/davidson-nathan/tlps/go/lexer"
 )
 
 type fuzzNestedLeaf struct {

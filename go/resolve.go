@@ -6,10 +6,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/nathansandev/tlps/go/ast"
-	"github.com/nathansandev/tlps/go/lexer"
-	"github.com/nathansandev/tlps/go/parser"
-	"github.com/nathansandev/tlps/go/resolver"
+	"github.com/davidson-nathan/tlps/go/ast"
+	"github.com/davidson-nathan/tlps/go/lexer"
+	"github.com/davidson-nathan/tlps/go/parser"
+	"github.com/davidson-nathan/tlps/go/resolver"
 )
 
 // resolvePipeline is the root publication seam for the parser, unresolved AST,

@@ -5,8 +5,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nathansandev/tlps/go/ast"
-	"github.com/nathansandev/tlps/go/lexer"
+	"github.com/davidson-nathan/tlps/go/ast"
+	"github.com/davidson-nathan/tlps/go/lexer"
 )
 
 type valueStats struct {

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nathansandev/tlps/go/parser"
+	"github.com/davidson-nathan/tlps/go/parser"
 )
 
 func buildString(t *testing.T, src string) *Document {
@@ -752,7 +752,7 @@ func TestBuildNoRootPackageImport(t *testing.T) {
 		}
 		for _, line := range strings.Split(string(data), "\n") {
 			trim := strings.TrimSpace(line)
-			if trim == `"github.com/nathansandev/tlps/go"` {
+			if trim == `"github.com/davidson-nathan/tlps/go"` {
 				t.Fatalf("%s imports root tlps package", name)
 			}
 		}

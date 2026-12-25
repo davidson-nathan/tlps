@@ -22,10 +22,3 @@ and compatibility contract.
 `examples/basic.c` is a standalone, runnable demo. It demonstrates parsing
 named values, selecting the final default value, reading exact text and number
 views, and emitting canonical bytes.
-
-## Tests
-
-Run the C implementation suite with `make test-c` from the repository root.
-Specification fixtures and integration corpus checks are included in that
-suite; `make test-c-spec` and `make test-c-integration-corpus` run those groups
-individually.

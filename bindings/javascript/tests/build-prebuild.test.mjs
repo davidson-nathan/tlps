@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readdirSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -11,6 +11,7 @@ import {
   targetKey,
 } from "../scripts/build-prebuild.mjs";
 import { fileURLToPath } from "node:url";
+import { preservePath } from "../../../scripts/preserve-path.mjs";
 
 test("prebuild keys match the supported package targets", () => {
   assert.deepEqual(supportedTargets, [
@@ -55,17 +56,17 @@ test("Node header and import-library discovery reports missing files precisely",
       /Node\.js header not found/,
     );
 
-    rmSync(join(prefix, "node.lib"));
+    preservePath(join(prefix, "node.lib"));
     assert.throws(
       () => discoverNodePaths(join(prefix, "node.exe"), "win32"),
       /Node\.js import library not found; searched:/,
     );
   } finally {
-    rmSync(prefix, { recursive: true, force: true });
+    preservePath(prefix);
   }
 });
 
-test("prebuild staging succeeds on consecutive cached builds", () => {
+test("prebuild staging succeeds on consecutive builds", () => {
   const script = fileURLToPath(new URL("../scripts/build-prebuild.mjs", import.meta.url));
   const packageDir = fileURLToPath(new URL("..", import.meta.url));
   const target = targetKey(process.platform, process.arch);

@@ -68,9 +68,4 @@ should branch on the structured fields.
 
 See `rust/examples/` for complete programs.
 
-```sh
-cargo check --manifest-path rust/Cargo.toml --all-targets
-cargo test --manifest-path rust/Cargo.toml --all-targets
-```
-
 The crate targets Rust 2021 with a declared minimum compiler of 1.75.

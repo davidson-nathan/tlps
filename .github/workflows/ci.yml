@@ -37,6 +37,9 @@ jobs:
       - name: Check Go formatting
         run: make check-go-format
 
+      - name: Check Go module paths
+        run: make check-go-modules
+
       - name: Build
         run: make build
 
@@ -191,6 +194,13 @@ jobs:
 
       - name: Install VS Code extension dependencies
         run: npm ci --prefix editors/vscode
+
+      - name: Test VS Code extension on macOS
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          npm --prefix editors/vscode run compile
+          node --test editors/vscode/out/test/*.test.js
 
       - name: Package VSIX
         env:

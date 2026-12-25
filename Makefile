@@ -280,8 +280,8 @@ vet:
 	$(GO) vet ./cmd/tlps/...
 
 check-go-modules:
-	@test "$$($(GO) list -m -f '{{.Path}}' all)" = "$$(printf '%s\n' github.com/nathansandev/tlps github.com/nathansandev/tlps/go)"
-	@test "$$($(GO) -C $(GO_DIR) list -m -f '{{.Path}}' all)" = github.com/nathansandev/tlps/go
+	@test "$$($(GO) list -m -f '{{.Path}}' all)" = "$$(printf '%s\n' github.com/davidson-nathan/tlps github.com/davidson-nathan/tlps/go)"
+	@test "$$($(GO) -C $(GO_DIR) list -m -f '{{.Path}}' all)" = github.com/davidson-nathan/tlps/go
 
 staticcheck:
 	go-staticcheck ./...

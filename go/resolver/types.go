@@ -4,7 +4,7 @@
 // later publication step without retaining syntax-stage values.
 package resolver
 
-import "github.com/nathansandev/tlps/go/lexer"
+import "github.com/davidson-nathan/tlps/go/lexer"
 
 // Phase identifies the semantic phase that produced a diagnostic.
 type Phase string

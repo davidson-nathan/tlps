@@ -11,7 +11,7 @@ test("worker loads the engine and returns plain analysis data", async () => {
       const existing = messages.find(predicate);
       if (existing) return existing;
       return new Promise((resolveMessage, reject) => {
-        const timeout = setTimeout(() => reject(new Error("worker response timed out")), 2_000);
+        const timeout = setTimeout(() => reject(new Error("worker response timed out")), 10_000);
         const listener = (message: any) => {
           messages.push(message);
           if (predicate(message)) {

@@ -1,7 +1,7 @@
-module github.com/nathansandev/tlps
+module github.com/davidson-nathan/tlps
 
 go 1.21
 
-require github.com/nathansandev/tlps/go v0.0.0
+require github.com/davidson-nathan/tlps/go v0.0.0
 
-replace github.com/nathansandev/tlps/go => ./go
+replace github.com/davidson-nathan/tlps/go => ./go

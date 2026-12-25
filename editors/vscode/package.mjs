@@ -1,7 +1,8 @@
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { preservePath } from "../../scripts/preserve-path.mjs";
 
 const packageDir = dirname(fileURLToPath(import.meta.url));
 const repositoryDir = resolve(packageDir, "../..");
@@ -90,18 +91,16 @@ function stage(target, version) {
 
   const stageDir = join(repositoryDir, "build", "staging", "vscode", target);
   const outputDir = join(repositoryDir, "build", "packages", "vscode", target);
-  rmSync(stageDir, { recursive: true, force: true });
+  preservePath(stageDir);
   mkdirSync(stageDir, { recursive: true });
   mkdirSync(outputDir, { recursive: true });
 
-  run(process.execPath, [join(packageDir, "node_modules", "typescript", "bin", "tsc"), "-p", "."], packageDir);
+  run(process.execPath, [join(packageDir, "node_modules", "typescript", "bin", "tsc"), "-p", ".",
+    "--outDir", join(stageDir, "out")], packageDir);
 
   for (const file of runtimeFiles) {
-    const source = join(packageDir, file);
+    const source = join(stageDir, file);
     if (!existsSync(source) || !statSync(source).isFile()) throw new Error(`Compiled runtime file is missing: ${file}`);
-    const destination = join(stageDir, file);
-    mkdirSync(dirname(destination), { recursive: true });
-    copyFileSync(source, destination);
   }
 
   for (const file of [
@@ -155,8 +154,9 @@ function stage(target, version) {
     ], stageDir);
   }
 
-  const vsce = join(packageDir, "node_modules", "@vscode", "vsce", "out", "vsce.js");
+  const vsce = join(packageDir, "node_modules", "@vscode", "vsce", "vsce");
   const output = join(outputDir, `tlps-${packageVersion}-${target}.vsix`);
+  preservePath(output);
   run(process.execPath, [vsce, "package", "--no-dependencies", "--target", target, "--out", output], stageDir);
   return output;
 }

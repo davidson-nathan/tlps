@@ -1,6 +1,8 @@
 # Go API guide
 
-Install the Go module with `go get github.com/nathansandev/tlps/go`.
+Install the Go module with `go get github.com/davidson-nathan/tlps/go`.
+This requires a published `go/vX.Y.Z` tag. The latest release predates Go
+module tags, so use the source checkout until a new release is published.
 The [language specification](tlps-language-specification.md) defines TLPS syntax
 and semantics. Start with the [README](../README.md) for a basic example.
 
@@ -14,7 +16,7 @@ import (
     "os"
     "path/filepath"
 
-    "github.com/nathansandev/tlps/go"
+    "github.com/davidson-nathan/tlps/go"
 )
 
 func main() {
@@ -79,7 +81,7 @@ package main
 import (
     "fmt"
 
-    "github.com/nathansandev/tlps/go"
+    "github.com/davidson-nathan/tlps/go"
 )
 
 type Base struct {
@@ -118,7 +120,7 @@ package main
 import (
     "fmt"
 
-    "github.com/nathansandev/tlps/go"
+    "github.com/davidson-nathan/tlps/go"
 )
 
 type Node struct {
@@ -350,7 +352,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/nathansandev/tlps/go"
+	"github.com/davidson-nathan/tlps/go"
 )
 
 func main() {

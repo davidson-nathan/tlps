@@ -91,7 +91,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/nathansandev/tlps/go/lexer"
+	"github.com/davidson-nathan/tlps/go/lexer"
 )
 
 type outputBuffer struct {

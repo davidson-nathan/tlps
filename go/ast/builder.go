@@ -3,8 +3,8 @@ package ast
 import (
 	"fmt"
 
-	"github.com/nathansandev/tlps/go/lexer"
-	"github.com/nathansandev/tlps/go/parser"
+	"github.com/davidson-nathan/tlps/go/lexer"
+	"github.com/davidson-nathan/tlps/go/parser"
 )
 
 // Builder converts a parser CST into an unresolved AST.

@@ -1,16 +1,26 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { preservePath } from "../../../scripts/preserve-path.mjs";
 import { validatePrebuilds } from "../scripts/validate-prebuilds.mjs";
 
 const packageDir = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const targets = ["linux-x64-gnu", "linux-arm64-gnu", "darwin-x64", "darwin-arm64", "win32-x64"];
 const hostTarget = process.platform === "linux"
   ? `linux-${process.arch}-gnu` : `${process.platform}-${process.arch}`;
+
+test("package links use the current GitHub repository", () => {
+  const manifest = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8"));
+  const repository = "https://github.com/davidson-nathan/tlps";
+  assert.equal(manifest.repository.url, `git+${repository}.git`);
+  assert.equal(manifest.repository.directory, "bindings/javascript");
+  assert.equal(manifest.homepage, `${repository}#readme`);
+  assert.equal(manifest.bugs.url, `${repository}/issues`);
+});
 
 test("release validation requires the Linux ARM64 prebuild", async () => {
   const root = mkdtempSync(join(tmpdir(), "tlps-release-validation-"));
@@ -21,7 +31,7 @@ test("release validation requires the Linux ARM64 prebuild", async () => {
     }
     await assert.rejects(validatePrebuilds(root), /expected prebuild targets .*linux-arm64-gnu/);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    preservePath(root);
   }
 });
 
@@ -119,9 +129,8 @@ test("the native addon loads from a relocated package copy and fails without its
 
     const library = readdirSync(prebuildCopy).find(name => name !== "tlps_napi.node");
     assert.ok(library);
-    const hiddenLibrary = join(prebuildCopy, `${library}.hidden`);
-    renameSync(join(prebuildCopy, library), hiddenLibrary);
-    try {
+    preservePath(join(prebuildCopy, library));
+    {
       const failed = node(`
         try { await import(${JSON.stringify(pathToFileURL(join(packageCopy, "src", "native.mjs")).href)}); process.exit(1); }
         catch (error) {
@@ -129,10 +138,8 @@ test("the native addon loads from a relocated package copy and fails without its
         }
       `);
       assert.equal(failed.status, 0, failed.stderr);
-    } finally {
-      renameSync(hiddenLibrary, join(prebuildCopy, library));
     }
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    preservePath(root);
   }
 });

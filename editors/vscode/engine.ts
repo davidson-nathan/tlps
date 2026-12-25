@@ -62,7 +62,7 @@ export interface EngineTiming {
 const defaultTiming: EngineTiming = {
   watchdogMs: 30_000,
   restartThrottleMs: 60_000,
-  selfCheckMs: 2_000,
+  selfCheckMs: 10_000,
   setTimeout,
   clearTimeout,
 };

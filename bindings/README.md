@@ -22,10 +22,10 @@ links the shared C ABI library at build time. Negotiate the ABI at runtime with
 
 ## Packages
 
-| Package | Directory | Name and version | Runtime | Tests |
-|---|---|---|---|---|
-| Python | [`python/`](python/) | `tlps` 0.3.0 | Python 3.9+, standard library `ctypes` | `python/tests/` |
-| JavaScript and TypeScript | [`javascript/`](javascript/) | `@nathansan/tlps` 0.1.0 | Node.js 24+ with Node-API, ESM runtime and TypeScript declarations/codecs | `javascript/tests/` |
+| Package | Directory | Name and version | Runtime |
+|---|---|---|---|
+| Python | [`python/`](python/) | `tlps` 0.3.0 | Python 3.9+, standard library `ctypes` |
+| JavaScript and TypeScript | [`javascript/`](javascript/) | `@nathansan/tlps` 0.1.0 | Node.js 24+ with Node-API, ESM runtime and TypeScript declarations/codecs |
 
 - **Python** (`python/tlps/`): `Context` and `Document` with context managers,
   `Document.to_python()`, exact `Number` values, and `decode(value, type)` for

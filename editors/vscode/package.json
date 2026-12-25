@@ -7,8 +7,11 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/nathansandev/tlps.git"
+    "url": "https://github.com/davidson-nathan/tlps.git",
+    "directory": "editors/vscode"
   },
+  "homepage": "https://github.com/davidson-nathan/tlps#readme",
+  "bugs": { "url": "https://github.com/davidson-nathan/tlps/issues" },
   "type": "commonjs",
   "icon": "icons/tlps-language.png",
   "engines": {

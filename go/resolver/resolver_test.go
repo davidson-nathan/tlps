@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nathansandev/tlps/go/ast"
-	"github.com/nathansandev/tlps/go/lexer"
-	"github.com/nathansandev/tlps/go/parser"
+	"github.com/davidson-nathan/tlps/go/ast"
+	"github.com/davidson-nathan/tlps/go/lexer"
+	"github.com/davidson-nathan/tlps/go/parser"
 )
 
 func resolveSource(t *testing.T, source string) (*Result, error) {

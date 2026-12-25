@@ -10,9 +10,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nathansandev/tlps/cmd/tlps/query"
-	"github.com/nathansandev/tlps/cmd/tlps/view"
-	tlps "github.com/nathansandev/tlps/go"
+	"github.com/davidson-nathan/tlps/cmd/tlps/query"
+	"github.com/davidson-nathan/tlps/cmd/tlps/view"
+	tlps "github.com/davidson-nathan/tlps/go"
 )
 
 type options struct {

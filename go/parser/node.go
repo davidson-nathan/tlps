@@ -9,7 +9,7 @@
 package parser
 
 import (
-	"github.com/nathansandev/tlps/go/lexer"
+	"github.com/davidson-nathan/tlps/go/lexer"
 )
 
 // NodeKind classifies a CST node: a grammar production, a leaf token, a

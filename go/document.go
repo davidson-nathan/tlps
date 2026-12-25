@@ -6,7 +6,7 @@ import (
 	"os"
 	"reflect"
 
-	"github.com/nathansandev/tlps/go/lexer"
+	"github.com/davidson-nathan/tlps/go/lexer"
 )
 
 // Document is the parsed TLPS document root. Every top-level const is a

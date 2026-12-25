@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	tlps "github.com/nathansandev/tlps/go"
+	tlps "github.com/davidson-nathan/tlps/go"
 )
 
 // captureStdout runs fn with os.Stdout redirected to a pipe and returns exactly

@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Preview only (e.g. 0.2.0)'
+        description: 'Preview only (e.g. 0.2.0 or v0.2.0, 0.2.0-rc.1 or v0.2.0-rc.1)'
         required: true
         type: string
 
@@ -33,14 +33,14 @@ jobs:
           PREVIEW: ${{ inputs.version }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            tag="v$PREVIEW"
+            tag="v${PREVIEW#v}"
           else
             [[ "$GITHUB_REF_TYPE" == tag ]]
             git merge-base --is-ancestor HEAD origin/main
             tag="$GITHUB_REF_NAME"
           fi
           [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[a-zA-Z][a-zA-Z0-9-]*(\.[a-zA-Z0-9-]+)*)?$ ]] || {
-            echo "error: enter a release version such as 0.2.0 or 0.2.0-rc.1" >&2
+            echo "error: enter a release version such as 0.2.0 or 0.2.0-rc.1, optionally prefixed with v" >&2
             exit 1
           }
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
@@ -104,6 +104,44 @@ jobs:
           pattern: vscode-vsix-*
           path: dist
           merge-multiple: true
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.21'
+          cache: false
+      - name: Verify the Go module tag and installation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          tag="go/$GITHUB_REF_NAME"
+          commit=$(git rev-parse HEAD)
+          refs=$(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}")
+          existing=$(printf '%s\n' "$refs" | awk '$2 ~ /\^\{\}$/ { print $1 }')
+          if [[ -z "$existing" ]]; then
+            existing=$(printf '%s\n' "$refs" | awk 'NF == 2 { print $1 }')
+          fi
+          if [[ -z "$existing" ]]; then
+            gh api "repos/$GH_REPO/git/refs" -f "ref=refs/tags/$tag" -f "sha=$commit" > /dev/null
+          elif [[ "$existing" != "$commit" ]]; then
+            echo "Go module tag $tag points to a different commit" >&2
+            exit 1
+          fi
+          consumer=$(mktemp -d)
+          cd "$consumer"
+          go mod init example.com/tlps-release-check
+          GOPROXY=direct go get "github.com/davidson-nathan/tlps/go@$GITHUB_REF_NAME"
+          cat > main.go <<'GO'
+          package main
+          import tlps "github.com/davidson-nathan/tlps/go"
+          func main() {
+              var config struct { Port int `tlps:"port"` }
+              if err := tlps.Unmarshal([]byte("const port = 8080;"), &config); err != nil || config.Port != 8080 {
+                  panic("Go installation check failed")
+              }
+          }
+          GO
+          go run .
       - name: Publish verified release assets
         working-directory: dist
         env:

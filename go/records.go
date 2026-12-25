@@ -1,6 +1,6 @@
 package tlps
 
-import "github.com/nathansandev/tlps/go/lexer"
+import "github.com/davidson-nathan/tlps/go/lexer"
 
 // structDefinition is the root-owned semantic description of a nominal
 // struct. Resolver DTOs are copied into this record before publication.

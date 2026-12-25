@@ -1,5 +1,9 @@
 # TLPS for Visual Studio Code
 
+[Source repository](https://github.com/davidson-nathan/tlps) ·
+[Report an issue](https://github.com/davidson-nathan/tlps/issues) ·
+[GitHub Releases](https://github.com/davidson-nathan/tlps/releases)
+
 The TLPS extension adds language support for `.tlps` documents in Visual Studio
 Code. It registers the `tlps` language, syntax grammar, language configuration,
 light and dark editor-tab icons, snippets, semantic tokens, and a TLPS activity

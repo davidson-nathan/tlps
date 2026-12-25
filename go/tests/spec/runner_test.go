@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	tlps "github.com/nathansandev/tlps/go"
+	tlps "github.com/davidson-nathan/tlps/go"
 )
 
 // The runner is the authoritative layered-path contract test. It compares the

@@ -1,6 +1,6 @@
 package tlps
 
-import "github.com/nathansandev/tlps/go/lexer"
+import "github.com/davidson-nathan/tlps/go/lexer"
 
 // DeclarationKind identifies a top-level declaration.
 type DeclarationKind string

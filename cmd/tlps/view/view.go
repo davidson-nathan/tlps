@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/nathansandev/tlps/cmd/tlps/query"
-	tlps "github.com/nathansandev/tlps/go"
+	"github.com/davidson-nathan/tlps/cmd/tlps/query"
+	tlps "github.com/davidson-nathan/tlps/go"
 )
 
 type Selection uint8

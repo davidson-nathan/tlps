@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/nathansandev/tlps/go/lexer"
+	"github.com/davidson-nathan/tlps/go/lexer"
 )
 
 const maxFieldMapCacheSize = 128

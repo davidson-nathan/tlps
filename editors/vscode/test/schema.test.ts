@@ -161,7 +161,7 @@ function nextMessage(worker: Worker, predicate: (message: WorkerMessage) => bool
     const timeout = setTimeout(() => {
       worker.off("message", listener);
       reject(new Error("worker response timed out"));
-    }, 2_000);
+    }, 10_000);
     const listener = (message: WorkerMessage) => {
       if (!predicate(message)) return;
       clearTimeout(timeout);

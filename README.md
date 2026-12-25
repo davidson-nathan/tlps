@@ -9,8 +9,12 @@ optional schemas, and UTF-8 strings in `.tlps` files.
 Install the module with:
 
 ```sh
-go get github.com/nathansandev/tlps/go
+go get github.com/davidson-nathan/tlps/go
 ```
+
+The Go install command requires a release with a matching `go/vX.Y.Z` tag.
+The latest published release predates those tags. Until the next release, use
+the source checkout as a local Go module replacement.
 
 Parse a document into a Go struct:
 
@@ -20,7 +24,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/nathansandev/tlps/go"
+	"github.com/davidson-nathan/tlps/go"
 )
 
 func main() {
@@ -49,6 +53,11 @@ func main() {
 ```
 
 The program prints `Host: localhost` and `Port: 8080`.
+
+For JavaScript or TypeScript, install the published package with
+`npm install @nathansan/tlps` (Node.js 24 or newer). For VS Code, download the
+VSIX matching your platform from [GitHub Releases](https://github.com/davidson-nathan/tlps/releases)
+and use **Install from VSIX...**. See the [extension guide](editors/vscode/README.md).
 
 ## A TLPS document
 

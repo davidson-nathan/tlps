@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nathansandev/tlps/go/lexer"
-	"github.com/nathansandev/tlps/go/resolver"
+	"github.com/davidson-nathan/tlps/go/lexer"
+	"github.com/davidson-nathan/tlps/go/resolver"
 )
 
 func TestResolvePipelineMaterializesDocumentAndMetadata(t *testing.T) {

@@ -11,7 +11,7 @@
 package ast
 
 import (
-	"github.com/nathansandev/tlps/go/lexer"
+	"github.com/davidson-nathan/tlps/go/lexer"
 )
 
 // Document is the unresolved AST for one source buffer.

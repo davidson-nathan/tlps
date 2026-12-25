@@ -91,13 +91,22 @@ def main():
         manifest = json.loads(archive.read(manifest_path))
         if manifest.get("name") != "tlps" or manifest.get("publisher") != "nathansan":
             fail("VSIX extension identity is not nathansan.tlps")
+        repository = "https://github.com/davidson-nathan/tlps"
+        if manifest.get("repository", {}).get("url") != f"{repository}.git":
+            fail("VSIX repository URL does not match the current GitHub repository")
+        if manifest.get("repository", {}).get("directory") != "editors/vscode":
+            fail("VSIX repository directory is incorrect")
+        if manifest.get("homepage") != f"{repository}#readme":
+            fail("VSIX homepage does not match the repository")
+        if manifest.get("bugs", {}).get("url") != f"{repository}/issues":
+            fail("VSIX issues URL does not match the current GitHub repository")
         if manifest.get("version") != version:
             fail("VSIX filename and manifest versions differ")
         vsix_manifest_path = "extension.vsixmanifest"
         if vsix_manifest_path not in names:
             fail("VSIX is missing extension.vsixmanifest")
         vsix_manifest = ET.fromstring(archive.read(vsix_manifest_path))
-        target_platform = next(
+        target_property = next(
             (
                 item.attrib.get("Value")
                 for item in vsix_manifest.iter()
@@ -105,6 +114,14 @@ def main():
             ),
             None,
         )
+        identity = next(
+            (item for item in vsix_manifest.iter() if item.tag.rsplit("}", 1)[-1] == "Identity"),
+            None,
+        )
+        target_platform = identity.attrib.get("TargetPlatform") if identity is not None else None
+        if target_platform and target_property and target_platform != target_property:
+            fail("VSIX target platform declarations differ")
+        target_platform = target_platform or target_property
         if target_platform != target:
             fail("VSIX target and TargetPlatform differ")
 
@@ -153,22 +170,60 @@ def main():
         if staged_modules != ENGINE_MODULES:
             fail("VSIX engine module set is incomplete or contains unexpected files")
 
-        with tempfile.TemporaryDirectory(prefix="tlps-vsix-") as temporary:
-            archive.extractall(temporary)
-            engine = Path(temporary) / "extension" / "engine" / "src" / "index.mjs"
-            subprocess.run(
-                [
-                    "node",
-                    "--input-type=module",
-                    "-e",
-                    "if (Number(process.versions.node.split('.')[0]) < 24) "
-                    "throw new Error('Node.js 24 or newer is required'); "
-                    "const binding = await import(process.argv[1]); "
-                    "const document = binding.parse('const packaged = 1;'); document.close();",
-                    engine.as_uri(),
-                ],
-                check=True,
-            )
+        backup_root = Path.home() / ".codex-backups"
+        backup_root.mkdir(parents=True, exist_ok=True)
+        temporary = Path(tempfile.mkdtemp(prefix="tlps-vsix-check-", dir=backup_root))
+        archive.extractall(temporary)
+        print(f"VSIX verification files preserved at {temporary}")
+
+    # Native execution requires the matching OS and architecture.
+    node_target = subprocess.check_output(
+        ["node", "-p", "process.platform + '-' + process.arch"], text=True
+    ).strip()
+    if node_target != target:
+        print(f"Native execution skipped for {target} on {node_target}")
+        return
+
+    engine = temporary / "extension" / "engine" / "src" / "index.mjs"
+    worker = temporary / "extension" / "out" / "engine-worker.js"
+    subprocess.run(
+        [
+            "node", "--input-type=module", "-e",
+            "if (Number(process.versions.node.split('.')[0]) < 24) "
+            "throw new Error('Node.js 24 or newer is required'); "
+            "const binding = await import(process.argv[1]); "
+            "const document = binding.parse('const packaged = 1;'); document.close();",
+            engine.as_uri(),
+        ],
+        check=True,
+    )
+    subprocess.run(
+        [
+            "node", "-e", """
+const { Worker } = require('node:worker_threads');
+const worker = new Worker(process.argv[1]);
+const timeout = setTimeout(() => { console.error('Packaged engine timed out'); process.exit(1); }, 15000);
+worker.on('error', error => { console.error(error); process.exit(1); });
+worker.on('exit', code => { if (code !== 0) { console.error('Worker exited', code); process.exit(1); } });
+worker.on('message', message => {
+  if (message.type === 'unavailable') { console.error(message.message); process.exit(1); }
+  if (message.type === 'ready') {
+    if (message.abiVersion !== '1.0') { console.error('Unexpected ABI'); process.exit(1); }
+    worker.postMessage({ type: 'analyze', id: 1, text: 'const packaged = 1;', schemaSlice: '' });
+  }
+  if (message.type === 'result') {
+    if (!message.snapshot.declarations.length || message.snapshot.diagnostics.length) {
+      console.error('Packaged analysis failed', message); process.exit(1);
+    }
+    clearTimeout(timeout);
+    worker.removeAllListeners('exit');
+    void worker.terminate();
+  }
+});
+""", str(worker),
+        ],
+        check=True,
+    )
 
 
 if __name__ == "__main__":

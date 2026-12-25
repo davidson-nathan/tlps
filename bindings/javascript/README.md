@@ -10,6 +10,10 @@ are packaged for `linux-x64-gnu`, `linux-arm64-gnu`, `darwin-arm64`, `darwin-x64
 The language contract is TLPS `v0.4.0-target`; the public baseline is TLPS
 `v0.3.0`.
 
+[Source repository](https://github.com/davidson-nathan/tlps) ·
+[Report an issue](https://github.com/davidson-nathan/tlps/issues) ·
+[Releases](https://github.com/davidson-nathan/tlps/releases)
+
 ## Installation
 
 ```sh
