@@ -164,43 +164,43 @@ tlps_enable_warnings(tlps_spec_all_test)
 add_custom_target(tlps_spec_all DEPENDS tlps_spec_all_test)
 add_test(NAME tlps_spec_all COMMAND tlps_spec_all_test)
 
-add_executable(tlps_seed_regression_test
-               tests/seed_regression/runner.c
+add_executable(tlps_integration_seed_corpus_test
+               tests/integration/seed_corpus_test.c
                fuzz/harness.c
                fuzz/lexer.c
                fuzz/parser.c
                fuzz/marshal.c
                $<TARGET_OBJECTS:tlps_spec_runner_support>)
-target_link_libraries(tlps_seed_regression_test PRIVATE tlps_c)
-target_include_directories(tlps_seed_regression_test
+target_link_libraries(tlps_integration_seed_corpus_test PRIVATE tlps_c)
+target_include_directories(tlps_integration_seed_corpus_test
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
             ${CMAKE_CURRENT_SOURCE_DIR}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/spec
             ${CMAKE_CURRENT_SOURCE_DIR}/fuzz)
-target_compile_definitions(tlps_seed_regression_test
+target_compile_definitions(tlps_integration_seed_corpus_test
     PRIVATE TLPS_FUZZ_LEXER_ROOT="${TLPS_FUZZ_LEXER_ROOT}"
             TLPS_FUZZ_PARSER_ROOT="${TLPS_FUZZ_PARSER_ROOT}"
             TLPS_FUZZ_MARSHAL_ROOT="${TLPS_FUZZ_MARSHAL_ROOT}")
-tlps_enable_warnings(tlps_seed_regression_test)
-add_custom_target(tlps_seed_regression DEPENDS tlps_seed_regression_test)
-add_test(NAME tlps_seed_regression COMMAND tlps_seed_regression_test)
+tlps_enable_warnings(tlps_integration_seed_corpus_test)
+add_custom_target(tlps_integration_seed_corpus DEPENDS tlps_integration_seed_corpus_test)
+add_test(NAME tlps_integration_seed_corpus COMMAND tlps_integration_seed_corpus_test)
 
-add_executable(tlps_seed_regression_syntax_probe_test
-               tests/seed_regression/syntax_probe.c
+add_executable(tlps_integration_syntax_probe_test
+               tests/integration/syntax_probe_test.c
                $<TARGET_OBJECTS:tlps_spec_runner_support>
                $<TARGET_OBJECTS:tlps_c_runner_support>)
-target_link_libraries(tlps_seed_regression_syntax_probe_test PRIVATE tlps_c)
-target_include_directories(tlps_seed_regression_syntax_probe_test
+target_link_libraries(tlps_integration_syntax_probe_test PRIVATE tlps_c)
+target_include_directories(tlps_integration_syntax_probe_test
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
             ${CMAKE_CURRENT_SOURCE_DIR}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/spec
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/support)
-target_compile_definitions(tlps_seed_regression_syntax_probe_test
+target_compile_definitions(tlps_integration_syntax_probe_test
     PRIVATE TLPS_FUZZ_PARSER_ROOT="${TLPS_FUZZ_PARSER_ROOT}")
-tlps_enable_warnings(tlps_seed_regression_syntax_probe_test)
-add_custom_target(tlps_seed_regression_syntax_probe DEPENDS tlps_seed_regression_syntax_probe_test)
-add_test(NAME tlps_seed_regression_syntax_probe COMMAND tlps_seed_regression_syntax_probe_test)
-set_tests_properties(tlps_seed_regression PROPERTIES TIMEOUT 30)
+tlps_enable_warnings(tlps_integration_syntax_probe_test)
+add_custom_target(tlps_integration_syntax_probe DEPENDS tlps_integration_syntax_probe_test)
+add_test(NAME tlps_integration_syntax_probe COMMAND tlps_integration_syntax_probe_test)
+set_tests_properties(tlps_integration_seed_corpus PROPERTIES TIMEOUT 30)
 
 add_executable(tlps_unit_allocation_test tests/unit/allocator_test.c)
 target_link_libraries(tlps_unit_allocation_test PRIVATE tlps_c)

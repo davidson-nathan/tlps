@@ -18,3 +18,6 @@ fn arbitrary_bytes_do_not_panic() {
         );
     }
 }
+
+#[path = "seed_corpus.rs"]
+mod seed_corpus;

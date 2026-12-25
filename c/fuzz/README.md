@@ -19,5 +19,3 @@ for area in lexer parser marshal; do
   c/build-fuzz/tlps_fuzz_$area -runs=0 -artifact_prefix="$work/$area/" "$work/$area" "tests/fixtures/fuzz/$area" || exit 1
 done
 ```
-
-Last reviewed: 2026-12-19

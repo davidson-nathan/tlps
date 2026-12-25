@@ -1,19 +1,16 @@
 # Testing
 
-TLPS tests use five categories:
+TLPS tests use four categories:
 
 | Category | Purpose | Inputs and location |
 |---|---|---|
 | `spec` | Check shared language, diagnostics, limits, and canonical-output behavior. | `tests/fixtures/spec/`; native runners live under each implementation's test tree. |
 | `unit` | Check an implementation's local behavior and components. | Implementation-local test files. |
 | `integration` | Check interactions across an implementation's public surfaces or complete examples. | Implementation-local integration test directories or equivalent test targets. |
-| `seed_regression` | Run deterministic ordinary tests against the checked-in corpus that originated as fuzz seeds. | `tests/fixtures/fuzz/`; native runners live under implementation test trees. |
 | `fuzz` | Use an engine to mutate inputs and execute fuzz targets. | Go, C, C++, and Rust targets; see commands below. |
 
-`seed_regression` is not fuzzing: it checks fixed inputs with ordinary test
-runners. The shared directory remains named `tests/fixtures/fuzz/` because its
-contents are the seed corpus. Engine-driven input mutation belongs only to the
-`fuzz` category.
+Integration tests also check the fixed inputs in `tests/fixtures/fuzz/` using
+ordinary test runners. Engine-driven input mutation belongs to the `fuzz` category.
 
 ## Local test and CI commands
 
@@ -34,7 +31,7 @@ offline mode. Other platform artifacts and publication remain CI workflow tasks.
 
 The four groups under `tests/fixtures/spec/` are `valid`, `invalid`,
 `canonical`, and `limits`. Their companion-file contract and comparison rules
-are documented in the [shared fixture contract](../tests/fixtures/README.md).
+are documented in the [shared fixture contract](fixtures/README.md).
 Native runners consume the shared fixtures directly; the directory does not
 contain implementation-specific copies.
 
@@ -48,11 +45,12 @@ that every specification clause has a fixture or that host-language conversion,
 C ABI lifecycle, or source-preserving behavior has native coverage. Those
 behaviors require implementation-local tests.
 
-## Seed regression and fuzzing
+## Seed corpus and fuzzing
 
 Go provides three native `testing.F` fuzz targets: `FuzzLexer`, `FuzzParser`,
 and `FuzzMarshal`. C, C++, and Rust provide libFuzzer targets for lexer,
-parser, and marshal, as well as separate deterministic seed-regression runners.
+parser, and marshal. C, C++, and Rust run deterministic corpus checks in
+their integration suites. Go runs the seeds during ordinary `go test`.
 Rust's separate `rust/fuzz/` Cargo package uses `libfuzzer-sys`; the published
 library crate remains free of external dependencies.
 
@@ -69,14 +67,13 @@ require a nightly toolchain. CI attempts the Rust fuzz package build and reports
 ## Implementation test guides
 
 - [JavaScript and TypeScript package tests](../bindings/javascript/README.md)
-- [Visual Studio Code extension tests](../editors/vscode/DEVELOPMENT.md)
+- [Visual Studio Code extension](../editors/vscode/README.md)
 - [Go fuzz targets and seed corpus](../go/fuzz/README.md)
-- [C implementation tests](../c/README.md)
+- [C implementation and tests](../c/README.md)
 - [C fuzz targets](../c/fuzz/README.md)
-- [C++ implementation tests](../cpp/README.md)
+- [C++ implementation and tests](../cpp/README.md)
 - [C++ fuzz targets](../cpp/fuzz/README.md)
 - [Rust implementation tests](../rust/README.md)
-- [Rust seed regression](../rust/fuzz/README.md)
 - [Rust libFuzzer targets](../rust/fuzz/README.md)
 
 The VS Code extension has two test targets. `make test-vscode` compiles the
@@ -85,4 +82,25 @@ extension and runs grammar, icon, and packaged-runtime dependency tests.
 extension host. After compilation, the documentation contract test can be run
 directly with `node --test editors/vscode/out/test/docs.test.js`.
 
-Last reviewed: 2026-12-23
+## Binding build and test targets
+
+All targets run from the repository root:
+
+| Target | Command |
+|---|---|
+| Shared library | `make build-c-shared` |
+| ABI contract tests (build) | `make build-bindings-abi` |
+| ABI contract tests (run) | `make test-bindings-abi` |
+| JavaScript addon (build) | `make build-bindings-js` |
+| JavaScript suite | `make test-bindings-js` |
+| JavaScript addon smoke check | `make test-bindings-js-native` |
+| Python suite | `make test-bindings-python` |
+| Typed API suite | `make test-bindings-typed` |
+| Declaration check | `make typecheck-bindings` |
+
+`test-bindings-abi` builds the shared library and runs the C ABI contract and
+lifecycle tests from `tests/abi_contract.c` and `tests/abi_lifecycle.c`.
+`test-bindings-python` and `test-bindings-js` build their native dependencies
+first; the Python target sets `PYTHONPATH=bindings/python`. The typed API tests
+run as part of `make test-bindings-typed`, and `make typecheck-bindings` checks
+the package declarations with `tsc --noEmit`.

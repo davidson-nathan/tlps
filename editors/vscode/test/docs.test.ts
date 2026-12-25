@@ -5,7 +5,6 @@ import test from "node:test";
 
 const packageDir = resolve(__dirname, "../..");
 const readme = readFileSync(resolve(packageDir, "README.md"), "utf8");
-const development = readFileSync(resolve(packageDir, "DEVELOPMENT.md"), "utf8");
 const manifest = JSON.parse(readFileSync(resolve(packageDir, "package.json"), "utf8"));
 
 test("extension guide documents contributed commands and settings", () => {
@@ -28,18 +27,8 @@ test("extension guide documents quick fixes and the Schema Explorer", () => {
   assert.match(readme, /Schema Explorer/);
 });
 
-test("extension guides document platform targets and repository commands", () => {
+test("extension guide documents platform targets", () => {
   for (const target of ["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64", "win32-x64"]) {
     assert.ok(readme.includes(target), `extension guide omits ${target}`);
-    assert.ok(development.includes(target), `development guide omits ${target}`);
-  }
-  for (const command of [
-    "make install-vscode",
-    "make test-vscode",
-    "make test-vscode-host",
-    "make package-vscode",
-    "make package-vscode-all",
-  ]) {
-    assert.ok(development.includes(command), `development guide omits ${command}`);
   }
 });

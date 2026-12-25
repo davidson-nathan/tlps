@@ -39,7 +39,7 @@ The category requirements are:
   `.expected.error`; `.expected.output` is not used.
 
 The shared seed corpus is separate from the specification groups. These files
-are fixed inputs for deterministic seed-regression tests and also seed the
+are fixed inputs for deterministic corpus checks and also seed the
 available engine-driven fuzz targets; the directory name reflects their origin:
 
 | Directory | Seed role |
@@ -48,7 +48,7 @@ available engine-driven fuzz targets; the directory name reflects their origin:
 | `tests/fixtures/fuzz/parser/` | Parser inputs, stored as `.tlps` files; seeds also exercise semantic validation. |
 | `tests/fixtures/fuzz/marshal/` | Number inputs, stored as `.number` files. |
 
-Fuzz harnesses and seed-regression runners are owned by the implementations,
+Fuzz harnesses and integration corpus checks are owned by the implementations,
 not by this shared corpus. Go, C, C++, and Rust have engine-driven targets.
 
 ## Companion formats
@@ -167,7 +167,7 @@ implementations that consume the fixture.
 
 ## Ownership and execution
 
-Fixtures are shared data; parsing, comparison, seed regression, and fuzz
+Fixtures are shared data; parsing, comparison, corpus checks, and fuzz
 execution belong to each implementation's own runner and public
 implementation. The Go runner at
 `go/tests/spec/runner.go` discovers all four specification groups and is run
@@ -213,5 +213,3 @@ the specification, identify the version and scope explicitly and resolve that
 contract mismatch in the normative specification and all affected
 implementations before treating it as accepted behavior. Do not infer a new
 language rule from one implementation's output.
-
-Last reviewed: 2026-12-19

@@ -80,9 +80,6 @@ The command palette exposes these commands:
 | `TLPS: Show Engine Status` (`tlps.showEngineStatus`) | Show the TLPS Engine output channel. |
 | `TLPS: Restart Engine` (`tlps.restartEngine`) | Request an engine restart, unless the engine is busy or throttled. |
 
-Schema Explorer entries also use the internal `tlps.schema.reveal` command to
-navigate to their declaration or detail name.
-
 Copy Canonical Schema needs a selected schema type in the editor or a selected
 type in the Schema Explorer. Without one, the extension asks the user to select
 a schema type. Formatting leaves syntactically incomplete documents unchanged.
@@ -98,8 +95,3 @@ The extension displays an informational diagnostic at the start of the
 document. Raise the setting only when larger documents should be analyzed.
 Syntax-based editor features have a separate fixed 2 MiB UTF-8 size limit.
 Word-based suggestions are disabled by default for TLPS documents.
-
-## Development and packaging
-
-See [Extension development](DEVELOPMENT.md) for development dependencies,
-compilation, test commands, platform packaging, and release prerequisites.

@@ -10,7 +10,7 @@ The current ABI version is 1.0. The language contract is `v0.4.0-target`, the
 public baseline is `v0.3.0`, and the canonical format version is `v1`. Query
 compatibility at runtime with `Tlps_Abi_GetInfo`, `Tlps_Abi_GetVersion`, or
 `Tlps_Abi_GetCapabilities`. Use `Tlps_Abi_Negotiate` with the ABI version and
-capability bits required by the application; it reports version or capability
+capability bits required by the application. It reports version or capability
 mismatches with `TLPS_STATUS_VERSION_MISMATCH` or
 `TLPS_STATUS_CAPABILITY_MISMATCH`.
 
@@ -30,8 +30,7 @@ The installed `include/tlps/` headers are:
 
 Include the headers as `#include <tlps/document.h>` (and other needed
 `<tlps/...>` headers) from either C or C++. The public declarations use C
-linkage when included from C++. The optional C-only conversion interface is
-not installed and is not part of the supported ABI.
+linkage when included from C++.
 
 ## Shared library build
 
@@ -44,10 +43,7 @@ make build-c-shared
 
 This writes the platform shared library (for example
 `c/build-shared/libtlps_c.so` on Linux) with library version `1.0` and SONAME
-`1` (`VERSION 1.0`, `SOVERSION 1`). In the shared build the library uses hidden
-symbol visibility and exports only declarations marked `TLPS_API`, so consumers
-see the public ABI rather than internal implementation symbols. Installation
-places the library under `lib/`, the seven public headers under
+`1` (`VERSION 1.0`, `SOVERSION 1`). Installation places the library under `lib/`, the public headers under
 `include/tlps/`, and documentation under `share/doc/tlps-c`.
 
 ## Export baseline
@@ -55,7 +51,7 @@ places the library under `lib/`, the seven public headers under
 [`bindings/abi/exports.txt`](../bindings/abi/exports.txt) records the supported
 exported functions: 94 symbols that match the `TLPS_API` declarations in the
 installed headers. Consumers and language bindings should call only these
-symbols; other symbols are not part of the supported ABI.
+symbols. Other symbols are outside the supported ABI.
 
 ## Lifetime and allocation
 
@@ -84,7 +80,7 @@ The ABI is synchronous and performs no background work:
 - Separate contexts may be used concurrently from different threads.
 - Parse callbacks run on the parsing thread. The callback destination is
   temporary and must not be retained.
-- Allocator callbacks run synchronously on the calling thread; shared callback
+- Allocator callbacks run synchronously on the calling thread. Shared callback
   state is the consumer's synchronization responsibility.
 - Violations of the threading contract may report
   `TLPS_STATUS_THREAD_VIOLATION`.
@@ -97,7 +93,7 @@ supported.
 Public option, information, and result records include a `struct_size` field.
 Initialize options with their corresponding `*_Init` function when available,
 or set `struct_size` to `sizeof(record)` before calling APIs that fill or accept
-the record. The ABI supports appropriately sized extended records; callers
+the record. The ABI supports appropriately sized extended records. Callers
 should not depend on reserved fields or bytes beyond the documented members.
 
 ## Exact numbers
@@ -112,11 +108,8 @@ lexemes.
 ## Compatibility and versioning
 
 The public header declarations, record layouts, function behavior, and ABI
-version define compatibility. Negotiate the ABI major/minor and required
-capability bits through the public API instead of inferring support from
-implementation details. A major ABI change requires consumer-visible version
-negotiation; optional functionality is identified through capabilities. The
+version define compatibility. Negotiate the ABI major and minor versions and
+required capability bits through the public API. A major ABI change requires consumer-visible version
+negotiation. Capabilities identify optional functionality. The
 ABI version and capability bits are the supported runtime compatibility
 mechanism.
-
-Last reviewed: 2026-12-19

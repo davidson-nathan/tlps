@@ -20,5 +20,3 @@ resolution in the syntax-only test entry point. The AST builder consumes the
 CST token leaves. No CST or AST type is re-exported by the crate. The syntax
 tree still lacks complete grammar-specific error nodes and recovery for every
 production, and the AST builder does not yet consume production nodes directly.
-
-Last reviewed: 2026-12-12

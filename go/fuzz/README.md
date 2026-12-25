@@ -1,7 +1,7 @@
 # Go Fuzz Harness and Targets
 
 This package holds the Go harness and the three engine-driven fuzz targets. The
-same harness functions back the deterministic seed regression run under
+same harness functions back deterministic corpus checks under
 `go test` and the mutation run under the Go fuzzing engine.
 
 ## Layout
@@ -44,7 +44,7 @@ Inputs above the smoke limits are skipped rather than rejected.
 ## Commands
 
 ```sh
-# Deterministic seed regression phase only (no engine mutation).
+# Deterministic corpus checks only (no engine mutation).
 go test ./fuzz
 
 # Run one target with engine-generated input for a bounded time.
@@ -52,5 +52,3 @@ go test -fuzz=FuzzLexer -fuzztime=30s ./fuzz
 go test -fuzz=FuzzParser -fuzztime=30s ./fuzz
 go test -fuzz=FuzzMarshal -fuzztime=30s ./fuzz
 ```
-
-Last reviewed: 2026-12-19

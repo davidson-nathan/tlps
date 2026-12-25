@@ -2,7 +2,7 @@
 
 The C++ implementation provides independent `lexer`, `parser`, and `marshal`
 libFuzzer targets. Each target sends raw input to the same harness used by the
-deterministic seed regression runner. The harness applies its category check
+integration corpus test. The harness applies its category check
 twice and fails if either run is rejected or the classifications differ.
 
 Configure with Clang in a separate build tree:
@@ -30,5 +30,3 @@ The fuzz configuration instruments the implementation and harness with
 `-fsanitize=fuzzer-no-link`, then links each target with
 `-fsanitize=fuzzer`. It is isolated from `cpp/CMakeLists.txt`, so ordinary
 builds and tests do not require Clang or libFuzzer.
-
-Last reviewed: 2026-12-19

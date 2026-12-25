@@ -16,7 +16,7 @@ int main(int argc, char** argv)
         {
             tlps::fuzz::CheckDiscoverySelfTests();
             tlps::fuzz::CheckFailingCanonicalWriter();
-            std::cout << "C++ seed regression self-tests passed\n";
+            std::cout << "C++ integration corpus self-tests passed\n";
             return 0;
         }
         catch (const std::exception& error)
@@ -27,7 +27,7 @@ int main(int argc, char** argv)
     }
     if (argc != 2)
     {
-        std::cerr << "usage: tlps_cpp_seed_regression <shared-seed-corpus-root>\n";
+        std::cerr << "usage: tlps_cpp_integration_seed_corpus <shared-seed-corpus-root>\n";
         return 2;
     }
     try
@@ -58,7 +58,7 @@ int main(int argc, char** argv)
                 throw std::runtime_error(seed.relativePath + " [" + seed.name + "]: " + error.what());
             }
         }
-        std::cout << "C++ seed regression: " << seeds.size() << " inputs, two identical bounded runs each\n";
+        std::cout << "C++ integration corpus: " << seeds.size() << " inputs, two identical bounded runs each\n";
         return 0;
     }
     catch (const std::exception& error)

@@ -205,5 +205,3 @@ Implementing plans verify the invariants through their own tests:
 - unresolved-AST fidelity (unknown names reach the resolver);
 - no syntax-tree retention by a published semantic document;
 - independence of syntax-layer source across implementations.
-
-Last reviewed: 2026-09-22

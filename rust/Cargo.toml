@@ -20,10 +20,6 @@ name = "spec"
 path = "tests/spec/runner.rs"
 
 [[test]]
-name = "seed_regression"
-path = "tests/seed_regression.rs"
-
-[[test]]
 name = "api"
 path = "tests/integration/api.rs"
 

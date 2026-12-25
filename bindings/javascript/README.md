@@ -1,36 +1,20 @@
 # JavaScript and TypeScript package
 
 `@nathansan/tlps` 0.1.0 is the single package for JavaScript and TypeScript.
-Both audiences import the same root entry point, `@nathansan/tlps`, which
-ships ESM runtime code, TypeScript declarations, and typed codecs. CI tests the packed
-archive on all five supported targets. After release approval, the tag workflow
-publishes that archive to npm using GitHub Actions trusted publishing.
+Import `@nathansan/tlps` from JavaScript or TypeScript. The package includes
+ESM runtime code, TypeScript declarations, and typed codecs.
 
 It requires Node.js 24 or newer with Node-API support. Prebuilt native addons
 are packaged for `linux-x64-gnu`, `linux-arm64-gnu`, `darwin-arm64`, `darwin-x64`, and
-`win32-x64`; musl Linux is unsupported. Building a prebuild from source, as
-`make build-bindings-js` does, additionally requires CMake and a C compiler.
+`win32-x64`; musl Linux is unsupported.
 The language contract is TLPS `v0.4.0-target`; the public baseline is TLPS
 `v0.3.0`.
 
-## Build and test
-
-From the repository root:
+## Installation
 
 ```sh
-make build-bindings-js
-make test-bindings-js
-make test-bindings-js-native
-make test-bindings-js-package
-make typecheck-bindings
-make test-bindings-typed
+npm install @nathansan/tlps
 ```
-
-The test target runs the JavaScript unit suite and the shared specification
-suite against `tests/fixtures/spec/` directly. It does not maintain fixture
-copies. The package target checks the packed tarball contents and entry points,
-`typecheck-bindings` checks the declarations with `tsc --noEmit`, and
-`test-bindings-typed` runs the typed codec suite.
 
 See [the TypeScript example](examples/basic.ts) for a complete package consumer.
 
@@ -39,7 +23,7 @@ See [the TypeScript example](examples/basic.ts) for a complete package consumer.
 ```js
 import { canonical, parse } from "@nathansan/tlps";
 
-using document = parse("const service = {port = 8080}");
+using document = parse("const service = {port: 8080}");
 console.log(canonical(document));
 console.log(document.root.toJS());
 ```
@@ -70,15 +54,12 @@ through `toSafeNumber()`, `toFloat32()`, or `toFloat64()`.
 The package entry point also exports codecs and guards:
 
 ```ts
-import { decodeTyped, isAbsent, t } from "@nathansan/tlps";
+import { decodeTyped, t } from "@nathansan/tlps";
 
 const settings = t.struct({ port: t.uint16 });
-const value = decodeTyped("const settings = {port = 8080};", settings);
+const value = decodeTyped("const port = 8080;", settings);
 console.log(value.port);
-console.log(isAbsent(value.port));
 ```
 
 The `t` namespace includes scalar, numeric, array, map, tuple, optional, enum,
 struct, and union codecs.
-
-Last reviewed: 2026-12-21

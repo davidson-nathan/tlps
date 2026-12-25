@@ -99,7 +99,7 @@ static int check_group(const Tlps_FixtureSet* set, Tlps_SpecCategory category)
         {
             fprintf(stderr, "fuzz fixture failed: %s (%s)\n", set->items[index].identity, category_name(category));
             fprintf(
-                stderr, "minimized input promotion: ./tlps_seed_regression_test --promote %s %s %s\n",
+                stderr, "minimized input promotion: ./tlps_integration_seed_corpus_test --promote %s %s %s\n",
                 category_name(category), set->items[index].input_path, set->items[index].identity
             );
             result = 0;

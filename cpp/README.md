@@ -4,19 +4,8 @@ This directory contains an independent C++20 implementation of TLPS in the
 `tlps` namespace. The implementation uses the C++ standard library and does not
 link to or call another language implementation.
 
-## Contract and fixture identity
-
-The conformance target is the TLPS v0.3.0 public baseline plus the ratified
-v0.4.0 object-union discriminator addition. The canonical encoding format is
-v1. The normative source, including the grammar, is
-[`docs/tlps-language-specification.md`](../docs/tlps-language-specification.md).
-
-The shared specification fixture identity is the repository's
-`tests/fixtures/spec/{valid,invalid,canonical,limits}/` tree, interpreted using
-[`tests/fixtures/README.md`](../tests/fixtures/README.md). The fixture suite has
-no separate version field; its identity is the checked-in tree at the
-repository revision being built. Fixture data and fuzz corpus inputs are kept
-under `tests/fixtures/` and are not copied into `cpp/`.
+The [language specification](../docs/tlps-language-specification.md) defines
+the TLPS syntax and semantics.
 
 ## Public headers
 
@@ -31,7 +20,6 @@ under `tests/fixtures/` and are not copied into `cpp/`.
 | `tlps/encode.hpp` | `WriteCanonical(const Document&, std::ostream&)`, which writes the same canonical bytes as `Document::Canonical` and reports output-stream failures as `ErrorCode::StreamError`. |
 | `tlps/convert.hpp` | `ConversionOptions`, `FromValue`/`from_value`, `ToValue`/`to_value`, and customization traits. Built-in mappings cover booleans, strings, `Number`, arithmetic numbers, enums, optionals, vectors, arrays, maps, unordered maps, tuples, pairs, and variants. User-defined types use `FieldTraits`, `TupleTraits`, `EnumTraits`, `AliasTraits`, or `UnionTraits`, as appropriate. |
 | `tlps/tlps.hpp` | Umbrella include for the public headers listed above. |
-| `tlps/detail/budget.hpp` | Internal checked-budget and traversal helpers used by the implementation. The `detail` header is not a supported customization API. |
 
 `Limits` configures bounds for input and output bytes, value and type depth,
 declarations, tokens, nodes, strings, identifiers, keys, collections, schemas,
@@ -93,33 +81,14 @@ unknown fields, and variant selection, and reports errors with a structured
 value path. `ToValue` constructs and validates semantic values and schemas
 before canonical encoding; it does not concatenate TLPS source text.
 
-The parser has an internal lexer, concrete-syntax parser, AST builder, and
-resolver. Implemented behavior includes constants and backward references,
-structs, aliases, enums, unions, a final default selector, exact numbers,
-UTF-8 validation, schema validation, guarded direct struct recursion, and the
-ratified `$type` discriminator for object unions. `Document`, `ValueView`, and
-`SchemaView` retain immutable shared storage, so views and returned string views
-remain backed by the document data after the original `Document` is moved or
-destroyed. Canonical output is available as a string or through an output
-stream.
-
-The local unit and API tests independently exercise these implementation
-surfaces. The API tests cover the public API boundary and document, view, and
-canonical behavior; unit tests cover results, diagnostics, limits, numbers,
-lexing, source handling, concrete and abstract syntax, resolution, validation,
-and conversion.
-The shared-spec test runner reads the shared specification fixtures directly
-from the root `tests/fixtures/spec/` tree and is part of normal C++ testing.
-Deterministic seed regression checks each discovered checked-in corpus input
-twice under fixed budgets. These test targets do not claim that external
-sanitizer or leak-tool runs have passed; their availability is reported during
-CMake configuration.
+`Document`, `ValueView`, and `SchemaView` retain immutable shared storage.
+Views remain backed by the document data after the original `Document` is
+moved or destroyed. Canonical output is available as a string or through an
+output stream.
 
 ## Examples
 
-Each example is a standalone, runnable demo executable built by CMake. Examples
-are user-facing programs, do not consume shared test fixtures, and are not used
-as tests.
+Each example is a standalone, runnable program built by CMake.
 
 | Example | Demonstrates |
 |---|---|
@@ -129,6 +98,12 @@ as tests.
 | `examples/unions.cpp` | Object-union discriminator metadata and conversion to a labeled `std::variant`. |
 | `examples/limits.cpp` | Parse and conversion resource limits and their error codes. |
 | `examples/diagnostics.cpp` | Structured duplicate-field diagnostics, related source spans, and rendered context. |
+
+## Tests
+
+Run the C++ implementation suite with `make test-cpp` from the repository
+root. The suite includes the shared specification fixtures and integration
+corpus checks.
 | `examples/canonical.cpp` | Canonical formatting of declarations and values. |
 
 ## Ownership and errors
@@ -145,42 +120,9 @@ storage, and any `std::string_view` obtained from it remains valid while the
 view remains alive. `Document::Source()` is likewise backed by storage retained
 by the document.
 
-## Build and tests
+## Build
 
 ```sh
 cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
 cmake --build cpp/build
-ctest --test-dir cpp/build --output-on-failure
 ```
-
-CMake reports compiler identity, version, driver, warning flags, sanitizer and
-LibFuzzer flag support, and whether Valgrind is available. Flag detection does
-not replace running the corresponding sanitizer or leak checker.
-
-For GCC- or Clang-compatible sanitizer flags, use a separate build tree:
-
-```sh
-cmake -S cpp -B cpp/build-sanitize -DCMAKE_BUILD_TYPE=Debug \
-  -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" \
-  -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
-cmake --build cpp/build-sanitize
-ctest --test-dir cpp/build-sanitize --output-on-failure
-```
-
-Run a separate LeakSanitizer build only when CMake reports that its flag is
-supported. On platforms where AddressSanitizer includes leak detection, inspect
-that runtime result rather than combining address and leak sanitizer flags.
-
-The seed regression executable consumes the shared lexer, parser, and marshal
-corpus directories directly. Its self-test uses temporary local data.
-
-Focused test selections can be run with the registered names:
-
-```sh
-ctest --test-dir cpp/build -R '^tlps_cpp_unit_budget'
-ctest --test-dir cpp/build -R '^tlps_cpp_unit_resolver'
-ctest --test-dir cpp/build -R '^tlps_cpp_unit_document'
-ctest --test-dir cpp/build -R '^tlps_cpp_unit_convert'
-```
-
-Last reviewed: 2026-12-19

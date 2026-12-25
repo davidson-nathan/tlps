@@ -160,19 +160,19 @@ add_tlps_cpp_example(limits)
 add_tlps_cpp_example(diagnostics)
 add_tlps_cpp_example(canonical)
 
-add_executable(tlps_cpp_seed_regression
+add_executable(tlps_cpp_integration_seed_corpus
     fuzz/harness.cpp
-    tests/seed_regression/runner.cpp
+    tests/integration/seed_corpus_test.cpp
 )
-target_link_libraries(tlps_cpp_seed_regression PRIVATE tlps_cpp)
-target_include_directories(tlps_cpp_seed_regression PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-add_test(NAME tlps_cpp_seed_regression
-    COMMAND tlps_cpp_seed_regression ${CMAKE_CURRENT_SOURCE_DIR}/../tests/fixtures/fuzz)
-add_test(NAME tlps_cpp_seed_regression_selftest COMMAND tlps_cpp_seed_regression --selftest)
+target_link_libraries(tlps_cpp_integration_seed_corpus PRIVATE tlps_cpp)
+target_include_directories(tlps_cpp_integration_seed_corpus PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+add_test(NAME tlps_cpp_integration_seed_corpus
+    COMMAND tlps_cpp_integration_seed_corpus ${CMAKE_CURRENT_SOURCE_DIR}/../tests/fixtures/fuzz)
+add_test(NAME tlps_cpp_integration_seed_corpus_selftest COMMAND tlps_cpp_integration_seed_corpus --selftest)
 
 set_tests_properties(
-    tlps_cpp_seed_regression
-    tlps_cpp_seed_regression_selftest
+    tlps_cpp_integration_seed_corpus
+    tlps_cpp_integration_seed_corpus_selftest
     PROPERTIES TIMEOUT 60
 )
 

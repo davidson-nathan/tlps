@@ -26,9 +26,7 @@ Clang is selected for libFuzzer's C/C++ runtime by the Makefile recipe.
 Coverage-guided instrumentation and sanitizer support may require nightly Rust;
 the harness package itself is intended to build with stable Rust.
 
-The deterministic checks remain available through
-`cargo test --manifest-path rust/Cargo.toml --test seed_regression`. Both the
+The integration suite runs deterministic checks through
+`cargo test --manifest-path rust/Cargo.toml --test input_robustness`. Both the
 fixed-input tests and engine harnesses accept expected parse errors and fail on
 nondeterministic outcomes, lost lexer bytes, or non-idempotent canonical output.
-
-Last reviewed: 2026-12-19

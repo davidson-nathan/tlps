@@ -8,19 +8,11 @@ types, validation, diagnostics, canonical encoding, and resource limits. TLPS
 is a data format. It does not contain executable expressions, functions,
 imports, or a runtime.
 
-The current public baseline is TLPS v0.3.0. The conformance target for the
-v0.4.0 alpha verification adds the ratified object-union discriminator
-semantics described below. The v0.3.0 rules and documents remain valid, and a
-v0.3.0 implementation is not required to accept discriminator metadata from a
-v0.4.0 implementation. Acceptance of this behavior by an implementation
-before v0.4.0 does not change its version assignment.
+The public baseline is TLPS v0.3.0. The object-union discriminator rules
+described here are targeted for v0.4.0. Existing v0.3.0 documents remain valid.
+A v0.3.0 implementation may reject discriminator metadata.
 
-The grammar is normative. The semantic rules and tables in this document are
-normative unless they explicitly describe a host-language API.
-
-Shared conformance fixture groups and companion-file formats are documented in
-the [shared fixture contract](../tests/fixtures/README.md). Fixtures exercise
-the contract; they do not supersede this specification.
+The grammar and semantic rules in this document are normative.
 
 ## Notation
 
@@ -427,37 +419,6 @@ conversion or typed decode receives independent mutable collection values,
 so modifying one exposed reference does not modify another. Source positions
 for nested keys and values are retained for later diagnostics.
 
-## Host-language decoding API
-
-The public Go API parses TLPS and maps values to Go destinations. `Unmarshal`
-decodes the complete implicit root. `UnmarshalNamed` decodes one named
-constant. `UnmarshalDefault` decodes the constant selected by `default`.
-The equivalent parsed-document methods are `Decode`, `DecodeNamed`, and
-`DecodeDefault`. Destinations must be non-nil pointers. Root decoding accepts
-structs or maps with string keys.
-
-Struct fields use an explicit `tlps` tag when present. Without a tag, the
-generated name is the lowerCamelCase form of the exported Go field name.
-Anonymous Go fields are structural nested fields, not promoted fields. An
-anonymous field is therefore encoded and decoded under its generated name or
-explicit tag.
-
-When decoding to `map[string]any` or an empty interface, strings, booleans,
-arrays, objects, and null retain their natural Go forms, while numbers are
-`tlps.Number` values. An interface with methods, a non-string map key type, an
-unexported destination field, or an unmatched struct field is rejected.
-Null assigns to pointers and empty interfaces. Assigning null to a non-pointer
-destination is rejected with a diagnostic that suggests a pointer type.
-Missing fields in an ordinary Go destination retain the destination's zero
-value. Struct-schema required-field checking applies to TLPS struct
-instantiation, not to an unrelated Go destination struct.
-
-`Parse`, `ParseWithLimits`, `ParseFile`, and `ParseFileWithLimits` return a
-retained `Document`. A document exposes its source, names, root, named values,
-default name, ordered declarations, schema, and typed immutable value views.
-`NewDecoder` and `NewEncoder` provide stream-oriented equivalents. A builder
-can add named constants and one default selector before building a document.
-
 ## Diagnostics
 
 ### Format and positions
@@ -521,9 +482,9 @@ The parser uses these exact message templates for common structural errors;
 
 ### Semantic messages and matching errors
 
-The implementation exposes matching errors for machine matching with
-`errors.Is`. Their human-readable messages are independent of the cause
-text and are listed here:
+The following cause names identify semantic errors. Their associated
+messages are listed below. The Go API supports matching causes with
+`errors.Is`.
 
 | Cause | Human-readable message template |
 |---|---|
@@ -564,7 +525,7 @@ more specific type-mismatch cause. Multiple matches use `TLPS6008` and
 `ErrAmbiguousType`. Discriminator validation does not introduce branch priority
 or change these ordinary union outcomes.
 
-Other exact limit messages are listed in the limits section. A multi-error
+Go limit details are listed in the [Go API guide](go-api.md#go-resource-limits). A multi-error
 parse result is formatted as `tlps: N errors encountered during parsing:`
 followed by each error on a numbered line in discovery order. No invalid
 declaration or partially validated value is published in a successful
@@ -574,7 +535,7 @@ document.
 
 ### Parsed documents
 
-`Document.Marshal` emits the complete retained document. It is deterministic
+Canonical document encoding emits the complete retained document. It is deterministic
 for a given document and has these rules:
 
 1. Declarations are emitted in source order. Empty documents emit zero bytes.
@@ -608,154 +569,15 @@ Canonical encoding followed by parsing and encoding again is byte-idempotent.
 The second encoding contains the same discriminator key, quoted label, logical
 entry order, and no duplicate metadata entry as the first encoding.
 
-`Document.MarshalIndent` and `Encoder.SetIndent` can add a prefix and replace
-the canonical four-space indentation. They do not change the value or
-declaration semantics.
 
-### Go-value encoding
-
-`Marshal` emits one top-level `const` per exported field of a Go struct, in
-field order. For a Go map, top-level string keys are sorted lexically. Nested
-map keys are also sorted lexically. A top-level name must be a valid
-non-reserved identifier. Nested keys that are not valid bare identifiers are
-quoted.
-
-Strings use the implementation's quoted UTF-8 form. Signed and unsigned
-integers use exact decimal notation. Finite floats use the shortest decimal
-form selected for their width and do not use non-finite values. `Number`
-values are emitted using their validated original lexemes. Slices and arrays
-are inline. Nested structs and maps are multiline with four-space indentation.
-Nil pointers and interfaces encode as `null`; nil nested maps also encode as
-`null`. A nil top-level map, cyclic pointer/map/slice graph, non-string map
-key, duplicate generated key, invalid `Number`, non-finite float, or
-unsupported Go kind is rejected. Shared acyclic values may be reused in
-separate branches.
-
-`Marshal` encodes values, not retained schema declarations. Use
-`Document.Marshal` when type, struct, enum, union, default, or reference
-declarations must be retained.
 
 ## Resource limits
 
-`DefaultLimits` supplies these finite limits. `ParseWithLimits`, file parsing,
-stream decoding, document decoding, and encoding normalize every non-positive
-configured field back to its default. The two alias fields are normalized into
-their canonical fields. When both spellings are supplied through the Go API,
-the canonical field remains authoritative; the shared `.limits` format rejects
-that ambiguous combination.
+Implementations may impose finite limits on input, output, nesting, collection
+sizes, and validation work. A parse, decode, or encode operation shares its
+budget across suboperations. References, struct defaults, and union branch
+attempts must not reset the applicable counters. Implementations report limit
+failures through their diagnostic APIs.
 
-The following table is the complete Go `Limits` surface. A boundary value is
-accepted, while the first charged unit beyond it produces the listed limit
-diagnostic. Phases identify the operation that owns the check. These are the
-current Go v0.3.0 API limits and implementation contract, not a v0.4.0 release
-claim.
-
-| Limit field | Default | Charged unit | Phase and preflight point | Status |
-|---|---:|---|---|---|
-| `MaxInputBytes` | 10 MiB | Complete source bytes | syntax, before scanning | Go v0.3.0 |
-| `MaxOutputBytes` | 10 MiB | Emitted output bytes | encoding, before buffer growth and reindent output | Go v0.3.0 |
-| `MaxTokens` | 2,000,000 | Lossless emitted tokens, including trivia, illegal tokens, and EOF | syntax, before token-slice growth beyond the boundary | Go v0.3.0 |
-| `MaxDepth` | 128 | Active semantic value depth | resolution, conversion, and encoding, before recursion | Go v0.3.0 |
-| `MaxTypeDepth` | 128 | Active type-expression depth | resolution, before descending into a type child | Go v0.3.0 |
-| `MaxTypeNodes` | 100,000 | Type-expression primary nodes | resolution, before type-node allocation | Go v0.3.0 |
-| `MaxDeclarations` | 10,000 | Top-level const, struct, type, enum, and default declarations | resolution and encoding, before declaration-record growth | Go v0.3.0 |
-| `MaxIdentifierBytes` | 1 MiB | One decoded identifier in UTF-8 bytes | resolution and encoding, before retaining or emitting the identifier | Go v0.3.0 |
-| `MaxStructFields` | 1,024 | Fields in one struct definition or encoded struct object | resolution and encoding, before field growth | Go v0.3.0 |
-| `MaxMapEntries` | 100,000 | Logical entries in one object or map | resolution, conversion, and encoding, before map growth or key sorting | Go v0.3.0 |
-| `MaxArrayEntries` | 100,000 | Elements in one array or slice | resolution, conversion, and encoding, before collection growth | Go v0.3.0 |
-| `MaxStringBytes` | 1 MiB | One decoded string or key in UTF-8 bytes | syntax/resolution and encoding, before retaining or quoting the value | Go v0.3.0 |
-| `MaxKeyBytes` | 10 MiB | Total decoded key bytes in one object/map operation | resolution, conversion, and encoding, before key retention or sorting | Go v0.3.0 |
-| `MaxValueNodes` | 1,000,000 | Semantic value records, including expanded reference/default copies and operation traversal records | resolution, conversion, and encoding, before node allocation or recursion | Go v0.3.0 |
-| `MaxEnumMembers` | 10,000 | Members in one enum | resolution and encoding, before member growth | Go v0.3.0 |
-| `MaxUnionBranches` | 1,024 | Branches in one union and candidate attempts selected for that union | resolution/validation, before branch storage or an attempt | Go v0.3.0 |
-| `MaxTotalStructFields` | 100,000 | Struct fields across one operation | resolution and encoding, before the next field is retained | Go v0.3.0 |
-| `MaxTotalEnumMembers` | 100,000 | Enum members across one operation | resolution and encoding, before the next member is retained | Go v0.3.0 |
-| `MaxTotalUnionBranches` | 100,000 | Union branches across one operation | resolution, before the next branch is retained | Go v0.3.0 |
-| `MaxTotalArrayEntries` | 1,000,000 | Array elements across one operation, including expanded values | resolution, conversion, and encoding, before collection growth | Go v0.3.0 |
-| `MaxTotalMapEntries` | 1,000,000 | Map/object entries across one operation, including expanded values | resolution, conversion, and encoding, before map growth | Go v0.3.0 |
-| `MaxConstReferenceWork` | 1,000,000 | One backward-reference edge and its expanded value copy | resolution, before reference expansion | Go v0.3.0 |
-| `MaxReferenceWork` | 1,000,000 | Alias of `MaxConstReferenceWork` | resolution, same preflight point | Alias |
-| `MaxValidationWork` | 10,000,000 | One semantic type/value validation visit | validation, before the next visit | Go v0.3.0 |
-| `MaxUnionWork` | 10,000,000 | One union branch attempt, including rejected candidates | validation, before cloning or validating a candidate | Go v0.3.0 |
-| `MaxDiagnostics` | 128 | One retained diagnostic record; one deterministic truncation record may follow the retained cap | owning phase, before diagnostic-record append and related-span append | Go v0.3.0 |
-| `MaxDiagnosticRecords` | 128 | Alias of `MaxDiagnostics` | same diagnostic preflight point | Alias |
-| `MaxRelatedSpans` | 256 | One retained related span on a diagnostic | owning phase, before related-span append | Go v0.3.0 |
-| `MaxConversionNodes` | 1,000,000 | One typed or generic conversion node | conversion, before destination allocation or recursive conversion | Go v0.3.0 |
-| `MaxNumberDigits` | 1,000,000 | ASCII digits in one numeric lexeme or later number operation | syntax/resolution and limit-aware number operations, before decimal-part construction | Go v0.3.0 |
-| `MaxNumberExponent` | 1,000,000 | Absolute exponent magnitude used by a bounded number operation | resolution and limit-aware rational/comparison/conversion operations, before powers or decimal expansion | Go v0.3.0, canonical rendering remains separate |
-
-The parser's lexeme digit check is distinct from later `Number` operations.
-`Number.RationalWithLimits`, `EqualWithLimits`, `IsIntegralWithLimits`,
-`CanonicalWithLimits`, `Int64WithLimits`, `Uint64WithLimits`,
-`Float32WithLimits`, and `Float64WithLimits` accept caller-supplied limits.
-The no-argument methods retain their existing API behavior. Canonical rendering
-does not expand a large exponent and the existing `Canonical` method does not
-silently acquire a new ceiling.
-
-Each parse, decode, or encode call uses one deterministic budget shared by its
-suboperations. References, struct defaults, rejected union branches, and
-immutable value sharing cannot reset the value, validation, collection,
-conversion, diagnostic, or output counters. Raw tokens, trivia, CST nodes, and
-unresolved AST nodes are transient syntax storage bounded by input bytes and
-tokens; they do not introduce a new public limit class and are released before
-document publication.
-
-Limit failures use the structured diagnostic codes and phases assigned by the
-diagnostic contract. Input, token, and output failures use `CodeInputLimit`,
-`CodeTokenLimit`, and `CodeOutputLimit`; other resource failures use the
-existing `CodeLimit`, `CodeValidationLimit`, `CodeUnionLimit`,
-`CodeReferenceLimit`, or `CodeDiagnosticTruncated` families. Exact error prose
-is not the machine-readable contract.
-
-## Complete API example
-
-The following program is a complete Go program. It parses schema and data
-declarations, prints the root names and selected default, and prints canonical
-document encoding.
-
-```go
-package main
-
-import (
-	"fmt"
-
-	"github.com/nathansandev/tlps/go"
-)
-
-func main() {
-	doc, err := tlps.Parse([]byte(`
-type Port = uint16;
-struct Server { host: string = "localhost"; port: Port = 80 }
-const server = Server!{host = "edge", extra = true};
-default server;
-`))
-	if err != nil {
-		panic(err)
-	}
-
-	fmt.Println(doc.Names())
-	name, _ := doc.DefaultName()
-	fmt.Println(name)
-	encoded, err := doc.Marshal()
-	if err != nil {
-		panic(err)
-	}
-	fmt.Print(string(encoded))
-}
-```
-
-Exact stdout:
-
-```text
-[server]
-server
-type Port = uint16;
-struct Server {
-    host: string = "localhost";
-    port: Port = 80;
-};
-const server = Server!{host = "edge", port = 80, extra = true};
-default server;
-```
-
-Last reviewed: 2026-12-13
+The [Go API guide](go-api.md#go-resource-limits) documents the Go limits and
+their default values.

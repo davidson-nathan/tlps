@@ -31,13 +31,6 @@ its declaration, fields, required/optional metadata, guarded recursive fields,
 alias target, union branches, enum members, and schema kind. `Value`
 provides checked kind-specific accessors and ordered entry/element iteration.
 
-The private syntax stage retains raw tokens and trivia, adds declaration,
-field, enum-member, type/value, type-argument, and collection-entry nodes, and
-inserts zero-width markers for missing grammar tokens and delimiters. The AST
-builder dispatches from CST declaration production nodes and lazily traverses
-their nested nodes in source order. Semantic validation runs afterward,
-before a public `Document` is returned.
-
 ## Numbers, encoding, and conversions
 
 `Number<'doc>` retains the exact source lexeme and supports checked signed,
@@ -71,31 +64,13 @@ budgets. `Error` exposes a stable category and code, byte span, optional path,
 related locations, phase, and cause. Display text is descriptive; callers
 should branch on the structured fields.
 
-## Shared conformance and examples
+## Examples and build
 
-The Rust specification runner reads the shared `tests/fixtures/spec/` files
-directly. It checks valid semantic records, invalid diagnostic fields,
-canonical bytes and idempotence, and case-local resource limits. The
-`seed_regression` Cargo test target runs every seed in `tests/fixtures/fuzz/`
-through the lexer, parser/validator, and canonical-number paths and checks that
-repeated runs agree.
-
-Coverage-guided fuzz targets for those paths are maintained in the separate
-`rust/fuzz/` package and do not add dependencies to the published `tlps` crate.
-Run them with `make fuzz-rust` or see the [Rust fuzz guide](fuzz/README.md).
-The targets build on stable Rust; coverage-guided instrumentation and sanitizer
-support may require nightly.
-
-Examples are in `rust/examples/`; their exact stdout is recorded in matching
-`.stdout` files and checked by `tests/integration/examples.rs`.
+See `rust/examples/` for complete programs.
 
 ```sh
 cargo check --manifest-path rust/Cargo.toml --all-targets
 cargo test --manifest-path rust/Cargo.toml --all-targets
-make build-rust
-make test-rust
 ```
 
 The crate targets Rust 2021 with a declared minimum compiler of 1.75.
-
-Last reviewed: 2026-12-19

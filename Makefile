@@ -1,6 +1,11 @@
 # Root orchestration for the native TLPS implementations.
 
 GO := go
+GOFMT ?= $(shell $(GO) env GOROOT)/bin/gofmt
+TLPS_BIN ?= tmp/bin/tlps
+TLPS_VERSION ?=
+TLPS_SPEC_VERSION ?= v0.3.0
+TLPS_API_REVISION ?= ff34bf2198bed34a1c8f35e80c29330a281b1600
 PYTHON ?= python3
 VERBOSE ?= 0
 GO_DIR := go
@@ -24,15 +29,19 @@ CPP_FORMAT_FILES := $(wildcard cpp/*.cpp cpp/*.hpp cpp/*.h) $(shell find $(CPP_F
 
 .DEFAULT_GOAL := test
 
-.PHONY: all build build-all build-go build-c build-c-shared build-bindings build-bindings-abi build-bindings-js build-c-spec build-c-seed-regression build-cpp build-rust typecheck-bindings package-bindings test-bindings-js-package test-bindings-pack install-vscode package-vscode package-vscode-all dev-vscode
+.PHONY: all build build-all build-go build-cli build-c build-c-shared build-bindings build-bindings-abi build-bindings-js build-c-spec build-c-integration-corpus build-cpp build-rust typecheck-bindings package-bindings test-bindings-js-package test-bindings-pack install-vscode package-vscode package-vscode-all dev-vscode check-go-modules
 all: test
 
 build: build-all
 
-build-all: build-go build-c build-cpp build-rust
+build-all: build-go build-cli build-c build-cpp build-rust
 
 build-go:
 	$(GO) -C $(GO_DIR) build ./...
+
+build-cli:
+	mkdir -p $(dir $(TLPS_BIN))
+	$(GO) build -ldflags "-X main.buildVersion=$(TLPS_VERSION) -X main.specificationVersion=$(TLPS_SPEC_VERSION) -X main.apiRevision=$(TLPS_API_REVISION)" -o $(TLPS_BIN) ./cmd/tlps
 
 build-c:
 	$(CMAKE) -S c -B $(C_BUILD_DIR) -DCMAKE_BUILD_TYPE=Release
@@ -66,9 +75,9 @@ build-c-spec:
 	$(CMAKE) -S c -B $(C_BUILD_DIR) -DCMAKE_BUILD_TYPE=Debug
 	$(CMAKE) --build $(C_BUILD_DIR) --target tlps_spec_runner_selftest tlps_spec_all_test
 
-build-c-seed-regression:
+build-c-integration-corpus:
 	$(CMAKE) -S c -B $(C_BUILD_DIR) -DCMAKE_BUILD_TYPE=Debug
-	$(CMAKE) --build $(C_BUILD_DIR) --target tlps_seed_regression_test tlps_seed_regression_syntax_probe_test
+	$(CMAKE) --build $(C_BUILD_DIR) --target tlps_integration_seed_corpus_test tlps_integration_syntax_probe_test
 
 build-cpp:
 	$(CMAKE) -S cpp -B $(CPP_BUILD_DIR) -DCMAKE_BUILD_TYPE=Release
@@ -77,7 +86,7 @@ build-cpp:
 build-rust:
 	@if test -f rust/Cargo.toml; then cargo build --manifest-path rust/Cargo.toml; fi
 
-.PHONY: test test-all test-go test-c test-c-shared test-bindings test-bindings-abi test-bindings-python test-bindings-js test-bindings-js-native test-bindings-typed test-bindings-js-package test-bindings-js-package-local test-bindings-pack test-c-spec test-c-seed-regression test-cpp test-rust test-short test-coverage test-vscode test-vscode-host
+.PHONY: test test-all test-go test-cli test-c test-c-shared test-bindings test-bindings-abi test-bindings-python test-bindings-js test-bindings-js-native test-bindings-typed test-bindings-js-package test-bindings-js-package-local test-bindings-pack test-c-spec test-c-integration-corpus test-cpp test-rust test-short test-coverage test-vscode test-vscode-host
 test: test-all
 
 test-all:
@@ -86,8 +95,11 @@ test-all:
 .PHONY: test-native test-c-local test-python-local test-javascript-local
 test-native: test-go test-c test-cpp test-rust
 
-test-go:
+test-go: test-cli
 	$(GO) -C $(GO_DIR) test -race -count=1 ./...
+
+test-cli:
+	$(GO) test -race -count=1 ./cmd/tlps/...
 
 test-c:
 	$(CMAKE) -S c -B $(C_BUILD_DIR) -DCMAKE_BUILD_TYPE=Debug
@@ -151,8 +163,8 @@ test-bindings: build-bindings test-bindings-abi test-bindings-python test-bindin
 test-c-spec: build-c-spec
 	ctest --test-dir $(C_BUILD_DIR) -R '^tlps_spec_' --output-on-failure
 
-test-c-seed-regression: build-c-seed-regression
-	ctest --test-dir $(C_BUILD_DIR) -R '^tlps_seed_regression' --output-on-failure
+test-c-integration-corpus: build-c-integration-corpus
+	ctest --test-dir $(C_BUILD_DIR) -R '^tlps_integration_(seed_corpus|syntax_probe)' --output-on-failure
 
 test-cpp:
 	$(CMAKE) -S cpp -B $(CPP_BUILD_DIR) -DCMAKE_BUILD_TYPE=Debug
@@ -169,18 +181,27 @@ test-coverage:
 	$(GO) -C $(GO_DIR) test -race -coverprofile=../coverage.out -covermode=atomic ./...
 	$(GO) -C $(GO_DIR) tool cover -html=../coverage.out -o ../coverage.html
 
-.PHONY: fuzz fuzz-smoke fuzz-go fuzz-c fuzz-cpp fuzz-rust
-fuzz: fuzz-go fuzz-c fuzz-cpp fuzz-rust
+.PHONY: fuzz fuzz-smoke fuzz-go fuzz-cli fuzz-c fuzz-cpp fuzz-rust
+fuzz: fuzz-go fuzz-cli fuzz-c fuzz-cpp fuzz-rust
 
 FUZZ_SMOKE_SECONDS ?= 10
 fuzz-smoke:
-	$(MAKE) fuzz FUZZ_SECONDS=$(FUZZ_SMOKE_SECONDS)
+	$(MAKE) fuzz FUZZ_SECONDS=$(FUZZ_SMOKE_SECONDS) FUZZ_TLPS_SECONDS=$(FUZZ_SMOKE_SECONDS)
 
 fuzz-go:
 	@mkdir -p $(FUZZ_WORK_DIR)/go
 	$(GO) -C $(GO_DIR) test ./fuzz -run '^$$' -fuzz '^FuzzLexer$$' -fuzztime $(FUZZ_SECONDS)s -parallel=2 -test.fuzzcachedir=$(CURDIR)/$(FUZZ_WORK_DIR)/go
 	$(GO) -C $(GO_DIR) test ./fuzz -run '^$$' -fuzz '^FuzzParser$$' -fuzztime $(FUZZ_SECONDS)s -parallel=2 -test.fuzzcachedir=$(CURDIR)/$(FUZZ_WORK_DIR)/go
 	$(GO) -C $(GO_DIR) test ./fuzz -run '^$$' -fuzz '^FuzzMarshal$$' -fuzztime $(FUZZ_SECONDS)s -parallel=2 -test.fuzzcachedir=$(CURDIR)/$(FUZZ_WORK_DIR)/go
+
+FUZZ_TLPS_SECONDS ?= 5
+fuzz-cli:
+	$(GO) test ./cmd/tlps/query -run '^$$' -fuzz '^FuzzParseQuery$$' -fuzztime=$(FUZZ_TLPS_SECONDS)s
+	$(GO) test ./cmd/tlps/query -run '^$$' -fuzz '^FuzzEvalBoundedProgram$$' -fuzztime=$(FUZZ_TLPS_SECONDS)s
+	$(GO) test ./cmd/tlps/view -run '^$$' -fuzz '^FuzzConvert$$' -fuzztime=$(FUZZ_TLPS_SECONDS)s
+	$(GO) test ./cmd/tlps/view -run '^$$' -fuzz '^FuzzParsePublicLibraryBytes$$' -fuzztime=$(FUZZ_TLPS_SECONDS)s
+	$(GO) test ./cmd/tlps -run '^$$' -fuzz '^FuzzCLIArguments$$' -fuzztime=$(FUZZ_TLPS_SECONDS)s
+	$(GO) test ./cmd/tlps -run '^$$' -fuzz '^FuzzParseTLPSCanonicalRoundTrip$$' -fuzztime=$(FUZZ_TLPS_SECONDS)s
 
 fuzz-c:
 	$(CMAKE) -S c/fuzz -B $(C_FUZZ_BUILD_DIR) -DCMAKE_BUILD_TYPE=Debug \
@@ -223,9 +244,22 @@ fuzz-rust:
 			"$(FUZZ_WORK_DIR)/rust/$$target" "$(FUZZ_SEED_DIR)/$$target" || exit 1; \
 	done
 
-.PHONY: fmt fmt-cpp check-cpp-format vet staticcheck check clean help
+.PHONY: fmt check-go-format fmt-cpp check-cpp-format vet staticcheck check clean help
 fmt:
 	$(GO) -C $(GO_DIR) fmt ./...
+	$(GO) fmt ./cmd/tlps/...
+
+check-go-format:
+	@unformatted=$$(find . -type f -name '*.go' \
+		-not -path './.git/*' -not -path '*/.git/*' \
+		-not -path './vendor/*' -not -path '*/vendor/*' \
+		-not -path '*/node_modules/*' -not -path '*/build/*' \
+		-not -path '*/build-*/*' -not -path './tmp/*' \
+		-print0 | xargs -0 $(GOFMT) -l); \
+	if test -n "$$unformatted"; then \
+		printf '%s\n' "$$unformatted"; \
+		exit 1; \
+	fi
 
 fmt-cpp:
 	@if ! command -v "$(CLANG_FORMAT)" >/dev/null 2>&1; then \
@@ -243,11 +277,17 @@ check-cpp-format:
 
 vet:
 	$(GO) -C $(GO_DIR) vet ./...
+	$(GO) vet ./cmd/tlps/...
+
+check-go-modules:
+	@test "$$($(GO) list -m -f '{{.Path}}' all)" = "$$(printf '%s\n' github.com/nathansandev/tlps github.com/nathansandev/tlps/go)"
+	@test "$$($(GO) -C $(GO_DIR) list -m -f '{{.Path}}' all)" = github.com/nathansandev/tlps/go
 
 staticcheck:
+	go-staticcheck ./...
 	cd $(GO_DIR) && go-staticcheck ./...
 
-check: fmt vet test
+check: check-go-format vet test
 
 clean:
 	rm -rf coverage.out coverage.html $(C_BUILD_DIR) c/build-shared $(CPP_BUILD_DIR) $(C_FUZZ_BUILD_DIR) $(CPP_FUZZ_BUILD_DIR) $(FUZZ_WORK_DIR) bindings/tests/build bindings/javascript/build bindings/javascript/prebuilds tmp/pack rust/fuzz/target rust/fuzz/corpus rust/fuzz/artifacts
@@ -261,7 +301,7 @@ help:
 		'' \
 		'build          Build all available implementations' \
 		'build-c-spec   Build the C specification tests' \
-		'build-c-seed-regression Build the C seed regression tests' \
+		'build-c-integration-corpus Build the C integration corpus tests' \
 		'build-bindings Build the optional binding components (C ABI, JavaScript)' \
 		'build-bindings-js Build and stage the host JavaScript prebuild' \
 		'install-vscode Install VS Code extension development dependencies' \
@@ -274,22 +314,25 @@ help:
 		'package-bindings Pack the @nathansan/tlps npm artifact' \
 		'test           Test all available implementations' \
 		'test-c-spec    Run the C specification tests' \
-		'test-c-seed-regression Run the C seed regression tests' \
+		'test-c-integration-corpus Run the C integration corpus tests' \
 		'test-bindings  Test the optional binding components (C ABI, Python, JavaScript)' \
 		'test-short     Run short Go tests' \
 		'test-coverage  Run Go tests with coverage' \
 		'fuzz-go        Fuzz the Go targets for FUZZ_SECONDS each' \
+		'fuzz-cli       Fuzz the CLI targets for FUZZ_TLPS_SECONDS each' \
 		'fuzz-c         Fuzz the C targets for FUZZ_SECONDS each' \
 		'fuzz-cpp       Fuzz the C++ targets for FUZZ_SECONDS each' \
 		'fuzz-rust      Fuzz the Rust targets for FUZZ_SECONDS each' \
 		'fuzz           Run all language fuzz targets' \
 		'fuzz-smoke      Run all fuzz targets for FUZZ_SMOKE_SECONDS each' \
 		'fmt            Format the Go implementation' \
+		'check-go-format Check Go formatting without modifying files' \
 		'fmt-cpp        Format the C++ implementation, tests, fuzzers, and examples' \
 		'check-cpp-format Check C++ formatting without modifying files' \
 		'vet            Run Go vet' \
+		'check-go-modules Check the root and library Go module graphs' \
 		'staticcheck    Run Go static analysis' \
-		'check          Run formatting, vet, and tests' \
+		'check          Check Go formatting, run vet, and run tests' \
 		'clean          Remove build artifacts'
 
 # Local suites used by the test report.
