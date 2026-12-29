@@ -12,9 +12,9 @@ spec.loader.exec_module(gate)
 
 class ReleaseCI(unittest.TestCase):
     def setUp(self):
-        self.run_data = dict(id=42, head_sha="abc", event="push", head_branch="main",
-                             status="completed", conclusion="success")
-        self.jobs = [dict(name=name, conclusion="success") for name in gate.REQUIRED]
+        self.run_data = {"id": 42, "head_sha": "abc", "event": "push", "head_branch": "main",
+                         "status": "completed", "conclusion": "success"}
+        self.jobs = [{"name": name, "conclusion": "success"} for name in gate.REQUIRED]
         self.responses = [{"workflow_runs": [self.run_data]}, {"jobs": self.jobs}]
         self.api = patch.object(gate, "api", side_effect=lambda _: self.responses.pop(0))
         self.api.start()
@@ -53,7 +53,7 @@ class ReleaseCI(unittest.TestCase):
     def prepare_success(self):
         targets = ["linux-x64-gnu", "linux-arm64-gnu", "darwin-arm64", "darwin-x64", "win32-x64"]
         self.responses.append({"artifacts": [
-            dict(name=prefix + target, expired=False)
+            {"name": prefix + target, "expired": False}
             for prefix in ("prebuilds-", "release-sdk-") for target in targets
         ]})
 

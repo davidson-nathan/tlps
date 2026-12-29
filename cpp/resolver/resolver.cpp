@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -306,9 +307,14 @@ template <typename Floating> bool DefinitelyUnderflowsToZero(std::string_view te
     const std::int64_t decimalOrder
         = exponent + static_cast<std::int64_t>(integerDigits) - static_cast<std::int64_t>(firstNonzero) - 1;
     const std::int64_t zeroRoundingLimit = static_cast<std::int64_t>(std::numeric_limits<Floating>::min_exponent10)
-                                           - static_cast<std::int64_t>(std::numeric_limits<Floating>::max_digits10) - 2;
+                                           - static_cast<std::int64_t>(std::numeric_limits<Floating>::max_digits10);
     return decimalOrder <= zeroRoundingLimit;
 }
+
+template <typename T>
+concept HasFloatingFromChars = requires(const char* first, const char* last, T& value) {
+    std::from_chars(first, last, value, std::chars_format::general);
+};
 
 template <typename Floating> std::optional<Floating> ConvertFloating(const Number& number)
 {
@@ -326,7 +332,9 @@ template <typename Floating> std::optional<Floating> ConvertFloating(const Numbe
     if (converted.ec != std::errc::result_out_of_range || converted.ptr != text.data() + text.size())
         return std::nullopt;
 
-    long double extended = 0;
+    // Some standard libraries provide floating-point from_chars only for float and double.
+    using Extended = std::conditional_t<HasFloatingFromChars<long double>, long double, double>;
+    Extended extended = 0;
     const auto extendedConversion
         = std::from_chars(text.data(), text.data() + text.size(), extended, std::chars_format::general);
     if (extendedConversion.ec == std::errc{} && extendedConversion.ptr == text.data() + text.size()

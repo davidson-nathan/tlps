@@ -251,6 +251,8 @@ int main()
     assert(HasCode(tlps::Parse("type Alias = int8; const value: Alias = 128;"), tlps::ErrorCode::NumericRange));
     assert(HasCode(tlps::Parse("const value: float32 = 1e39;"), tlps::ErrorCode::NumericRange));
     assert(HasCode(tlps::Parse("const value: float64 = 1e400;"), tlps::ErrorCode::NumericRange));
+    assert(tlps::Parse("const zero: float64 = -1e-324; const subnormal: float64 = 5e-324;"));
+    assert(tlps::Parse("const zero: float32 = 1e-46; const subnormal: float32 = 1e-45;"));
     assert(HasCode(tlps::Parse("struct Node { next: Node | string; }"), tlps::ErrorCode::UnguardedRecursion));
     assert(HasCode(
         tlps::Parse("struct First { second: array<Second>; } struct Second { first: First; }"),
