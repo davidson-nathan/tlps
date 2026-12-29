@@ -366,9 +366,10 @@ func (b *Builder) buildTypeExpr(n *parser.Node) *TypeExpr {
 	// Collect primaries under this TypeExpr (skip pipes and trivia).
 	var primaries []*parser.Node
 	for _, c := range n.Children {
-		if c.Kind == parser.KindTypePrimary {
+		switch c.Kind {
+		case parser.KindTypePrimary:
 			primaries = append(primaries, c)
-		} else if c.Kind == parser.KindError || c.Kind == parser.KindMissing {
+		case parser.KindError, parser.KindMissing:
 			b.noteNode(c)
 		}
 	}
@@ -482,9 +483,10 @@ func (b *Builder) buildTypeConstructor(n *parser.Node) *TypeExpr {
 	te.NameSpan = nameTok.Span
 
 	for _, c := range n.Children {
-		if c.Kind == parser.KindTypeExpr {
+		switch c.Kind {
+		case parser.KindTypeExpr:
 			te.Args = append(te.Args, b.buildTypeExpr(c))
-		} else if c.Kind == parser.KindError || c.Kind == parser.KindMissing {
+		case parser.KindError, parser.KindMissing:
 			b.noteNode(c)
 			if te.Err == "" {
 				te.Err = errMsg(c, missingMsg(c))

@@ -20,11 +20,11 @@ test("the package runtime list contains every compiled extension dependency", as
     if (visited.has(file)) continue;
     visited.add(file);
     assert.ok(listed.has(file), `package runtime list is missing ${file}`);
-    const source = readFileSync(join(packageDir, file), "utf8");
+    const source = readFileSync(join(resolve(packageDir, "out"), file.slice(4)), "utf8");
     for (const match of source.matchAll(sourcePattern)) {
-      const dependency = resolve(dirname(join(packageDir, file)), match[1]);
+      const dependency = resolve(dirname(join(resolve(packageDir, "out"), file.slice(4))), match[1]);
       const compiled = dependency.endsWith(".js") ? dependency : `${dependency}.js`;
-      const relative = `out/${compiled.slice(join(packageDir, "out").length + 1)}`;
+      const relative = `out/${compiled.slice(resolve(packageDir, "out").length + 1)}`;
       pending.push(relative);
     }
   }

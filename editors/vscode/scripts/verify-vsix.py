@@ -1,16 +1,14 @@
-#!/usr/bin/env python3
 """Verify the contents and native runtime of a packaged TLPS VSIX."""
 
 import argparse
 import json
-from pathlib import Path, PurePosixPath
 import re
 import stat
 import subprocess
 import tempfile
-import zipfile
 import xml.etree.ElementTree as ET
-
+import zipfile
+from pathlib import Path, PurePosixPath
 
 TARGETS = {
     "linux-x64": ("linux-x64-gnu", ("tlps_napi.node", "libtlps_c.so.1")),
@@ -20,9 +18,15 @@ TARGETS = {
     "win32-x64": ("win32-x64", ("tlps_napi.node", "tlps_c.dll")),
 }
 RUNTIME_FILES = {
+    "out/workspace-symbols.js",
     "out/analysis.js",
-    "out/code-actions.js",
+    "out/cli-client.js",
+    "out/document-tools.js",
+    "out/query-panel.js",
+    "out/toolkit.js",
+    "out/quick-fixes.js",
     "out/completions.js",
+    "out/diagnostic-guidance.js",
     "out/diagnostics.js",
     "out/engine-worker.js",
     "out/engine.js",
@@ -131,7 +135,7 @@ def main():
             fail(f"VSIX is missing runtime modules: {', '.join(missing)}")
         for name in names:
             if name.startswith("extension/") and (
-                "/test/" in name or name.endswith(".ts") or name.endswith(".map")
+                "/test/" in name or name.endswith((".ts", ".map"))
             ):
                 fail(f"VSIX contains a development file: {name}")
 
@@ -189,10 +193,10 @@ def main():
     subprocess.run(
         [
             "node", "--input-type=module", "-e",
-            "if (Number(process.versions.node.split('.')[0]) < 24) "
+            ("if (Number(process.versions.node.split('.')[0]) < 24) "
             "throw new Error('Node.js 24 or newer is required'); "
             "const binding = await import(process.argv[1]); "
-            "const document = binding.parse('const packaged = 1;'); document.close();",
+            "const document = binding.parse('const packaged = 1;'); document.close();"),
             engine.as_uri(),
         ],
         check=True,

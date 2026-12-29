@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import "./vscode-mock";
-import { completionData } from "../completions";
-import { parse } from "../syntax";
-import type { SchemaSnapshot } from "../schema";
+import { completionData } from "../src/completions";
+import { parse } from "../src/syntax";
+import type { SchemaSnapshot } from "../src/schema";
 
 const schema: SchemaSnapshot = {
   types: [

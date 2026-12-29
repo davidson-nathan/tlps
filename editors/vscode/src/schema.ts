@@ -8,6 +8,7 @@ export interface SchemaField {
   required: boolean;
   optional: boolean;
   hasDefault: boolean;
+  defaultValue?: string;
 }
 
 export interface SchemaType {
@@ -15,7 +16,7 @@ export interface SchemaType {
   name: string;
   label: string;
   fields: SchemaField[];
-  members: Array<{ name: string; value?: unknown }>;
+  members: Array<{ name: string; value?: unknown; literal?: string }>;
   branches: string[];
   branchLabels: string[];
   requiresDiscriminator: boolean;

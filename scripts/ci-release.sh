@@ -36,8 +36,8 @@ checksum() {
 }
 
 package_consumer() {
-	:
-	npm pack "$root/bindings/javascript" --offline --pack-destination "$run/packages"
+	node tools/package-release.mjs --no-pack
+	npm pack "$root/build/npm" --offline --pack-destination "$run/packages"
 	local archives=("$run/packages/"*.tgz)
 	[[ ${#archives[@]} == 1 && -s ${archives[0]} ]]
 	checksum "${archives[0]}"

@@ -2,10 +2,9 @@ import json
 import pathlib
 import unittest
 
-from tlps import _abi as a
 from tlps import Context, Number
+from tlps import _abi as a
 from tlps.value import Value
-
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 SPEC = ROOT / "tests" / "fixtures" / "spec"
@@ -632,18 +631,17 @@ class SharedFixtureTests(unittest.TestCase):
                     source = (SPEC / group / f"{stem}.tlps").read_bytes()
                     records = read_semantic_records(
                         SPEC / group / f"{stem}.expected.values")
-                    with Context() as context:
-                        with context.parse(source) as document:
-                            self.assertEqual(semantic_records(document), records)
-                            if group == "canonical":
-                                expected = (SPEC / group /
-                                            f"{stem}.expected.output").read_bytes()
-                                encoded = document.encode()
-                                self.assertEqual(encoded, expected)
-                                with context.parse(encoded) as reparsed:
-                                    self.assertEqual(reparsed.encode(), expected)
-                                    self.assertEqual(canonical_semantics(semantic_records(reparsed)),
-                                                     canonical_semantics(records))
+                    with Context() as context, context.parse(source) as document:
+                        self.assertEqual(semantic_records(document), records)
+                        if group == "canonical":
+                            expected = (SPEC / group /
+                                        f"{stem}.expected.output").read_bytes()
+                            encoded = document.encode()
+                            self.assertEqual(encoded, expected)
+                            with context.parse(encoded) as reparsed:
+                                self.assertEqual(reparsed.encode(), expected)
+                                self.assertEqual(canonical_semantics(semantic_records(reparsed)),
+                                                 canonical_semantics(records))
 
     def test_invalid_and_limits(self):
         for group in ("invalid", "limits"):
@@ -658,17 +656,15 @@ class SharedFixtureTests(unittest.TestCase):
                         from tlps import ParseError
                         limits = (read_limits(directory / f"{stem}.limits")
                                   if group == "limits" else None)
-                        with Context(limits=limits) as context:
-                            with self.assertRaises(ParseError) as raised:
-                                context.parse(source)
-                            assert_diagnostic(self, expected, raised.exception)
+                        with Context(limits=limits) as context, self.assertRaises(ParseError) as raised:
+                            context.parse(source)
+                        assert_diagnostic(self, expected, raised.exception)
                     else:
                         records = read_semantic_records(
                             directory / f"{stem}.expected.values")
                         limits = read_limits(directory / f"{stem}.limits")
-                        with Context(limits=limits) as context:
-                            with context.parse(source) as document:
-                                self.assertEqual(semantic_records(document), records)
+                        with Context(limits=limits) as context, context.parse(source) as document:
+                            self.assertEqual(semantic_records(document), records)
 
 
 if __name__ == "__main__":

@@ -52,6 +52,10 @@ class Location {
 class WorkspaceEdit {
   private readonly edits = new Map<string, Array<{ range: Range; newText: string }>>();
 
+  get size(): number {
+    return this.edits.size;
+  }
+
   replace(uri: Uri, range: Range, newText: string): void {
     const items = this.edits.get(uri.toString()) ?? [];
     items.push({ range, newText });

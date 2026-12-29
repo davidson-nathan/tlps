@@ -106,7 +106,8 @@ static int test_duplicate_and_unsupported_categories(void)
     CHECK(tlps_fixture_validate_records(duplicates, 2u) != TLPS_STATUS_OK);
     CHECK(tlps_discover_fixtures("/tmp", TLPS_SPEC_CATEGORY_COUNT, &set) !=
           TLPS_STATUS_OK);
-    CHECK(tlps_discover_fixtures("/tmp", (Tlps_SpecCategory)-1, &set) !=
+    /* The invalid enum value is the input under test. */
+    CHECK(tlps_discover_fixtures("/tmp", (Tlps_SpecCategory)-1, &set) != // NOLINT(clang-analyzer-optin.core.EnumCastOutOfRange)
           TLPS_STATUS_OK);
     return 0;
 }

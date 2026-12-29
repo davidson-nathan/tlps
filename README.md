@@ -1,65 +1,108 @@
-<h1><img src="icons/tlps-language-heading.png" alt="" width="36" height="54" align="middle"> TLPS</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="icons/tlps-logo-horizontal-dark.svg">
+    <img src="icons/tlps-logo-horizontal-light.svg" alt="TLPS" width="126" height="40">
+  </picture>
+</h1>
 
-**Typed Language for Portable Schemas** is a declarative data format for
-configuration and structured data. TLPS documents use `const` declarations,
-optional schemas, and UTF-8 strings in `.tlps` files.
+**Typed Language for Portable Schemas (TLPS)** is a declarative format for
+configuration and structured data, with named constants, reusable schemas for
+validation, and an optional default value for decoding.
 
 ## Getting started with Go
 
-Install the module with:
+In your Go module, install the TLPS package.
 
 ```sh
 go get github.com/davidson-nathan/tlps/go
 ```
 
-The Go install command requires a release with a matching `go/vX.Y.Z` tag.
-The latest published release predates those tags. Until the next release, use
-the source checkout as a local Go module replacement.
+To update an existing dependency, run
+`go get github.com/davidson-nathan/tlps/go@latest`.
 
-Parse a document into a Go struct:
+Decode a TLPS document into a Go struct with `tlps.Unmarshal`.
 
 ```go
 package main
 
 import (
 	"fmt"
+	"log"
 
 	"github.com/davidson-nathan/tlps/go"
 )
 
 func main() {
 	var config struct {
-		Host     string   `tlps:"host"`
-		Port     int      `tlps:"port"`
-		Debug    bool     `tlps:"debug"`
-		Features []string `tlps:"features"`
+		Host  string `tlps:"host"`
+		Port  int    `tlps:"port"`
+		Debug bool   `tlps:"debug"`
 	}
 
 	data := `
-        const host = "localhost";
-        const port = 8080;
-        const debug = true;
-        const features = ["auth", "logging"];
-    `
+		const host = "localhost";
+		const port = 8080;
+		const debug = true;
+	`
 
-	err := tlps.Unmarshal([]byte(data), &config)
-	if err != nil {
-		panic(err)
+	if err := tlps.Unmarshal([]byte(data), &config); err != nil {
+		log.Fatal(err)
 	}
 
-	fmt.Printf("Host: %s\n", config.Host)
-	fmt.Printf("Port: %d\n", config.Port)
+	fmt.Printf("%s:%d (debug=%t)\n", config.Host, config.Port, config.Debug)
 }
 ```
 
-The program prints `Host: localhost` and `Port: 8080`.
+Output
 
-For JavaScript or TypeScript, install the published package with
-`npm install @nathansan/tlps` (Node.js 24 or newer). For VS Code, download the
-VSIX matching your platform from [GitHub Releases](https://github.com/davidson-nathan/tlps/releases)
-and use **Install from VSIX...**. See the [extension guide](editors/vscode/README.md).
+```text
+localhost:8080 (debug=true)
+```
+
+See the [Go API guide](docs/go-api.md) for file parsing, marshaling, decoding,
+and resource limits.
+
+## Install with npm
+
+For JavaScript and TypeScript projects using Node.js 24 or newer, install the
+package with npm.
+
+```sh
+npm install @nathansan/tlps
+```
+
+See the [JavaScript and TypeScript guide](bindings/javascript/README.md) for
+parsing, typed validation, and supported platforms.
+
+## VS Code
+
+Install [TLPS from the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=nathansan.tlps)
+or run the following command.
+
+```sh
+code --install-extension nathansan.tlps
+```
+
+Open a `.tlps` file for syntax highlighting, completions, diagnostics, and
+schema navigation. Run **TLPS: Validate Document** to check the file or
+**TLPS: Format Document** to format it while preserving comments.
+
+Queries and JSON previews or exports require the `tlps` CLI. See the
+[extension guide](editors/vscode/README.md) for CLI setup and the Query Playground.
+
+## Other languages and tools
+
+| Resource | Guide |
+| --- | --- |
+| Python | [Python binding](bindings/python/README.md) |
+| C and C++ | [C library](c/README.md) · [C++ library](cpp/README.md) · [C ABI](docs/c-abi.md) |
+| Rust | [Rust library](rust/README.md) |
+| Command line | [CLI guide](docs/tlps-cli.md) |
+| Language reference | [TLPS language specification](docs/tlps-language-specification.md) |
 
 ## A TLPS document
+
+Schemas can supply defaults and constrain field types.
 
 ```tlps
 struct Server {
@@ -71,40 +114,14 @@ const server = Server{host = "example.com"};
 default server;
 ```
 
-A document can contain several constants. The optional final `default`
-declaration selects one for convenience when decoding. All constants remain
-available by name and through the document root.
-
-## Tools and guides
-
-| Guide | Contents |
-|---|---|
-| [Language specification](docs/tlps-language-specification.md) | Grammar, types, validation, diagnostics, and canonical encoding |
-| [Go API](docs/go-api.md) | Parsing files, decoding, marshaling, and resource limits |
-| [Command-line interface](docs/tlps-cli.md) | Querying and formatting documents |
-| [C ABI](docs/c-abi.md) | Public headers, ownership, and compatibility |
-| [C](c/README.md) and [C++](cpp/README.md) | Native libraries and examples |
-| [Rust](rust/README.md) | Rust parsing, conversion, and ownership |
-| [Python](bindings/python/README.md) and [JavaScript/TypeScript](bindings/javascript/README.md) | Language bindings |
-| [Visual Studio Code](editors/vscode/README.md) | Editor features and settings |
-
-The public language baseline is v0.3.0. The specification also identifies the
-object-union discriminator behavior targeted for v0.4.0.
-
-## Command line
-
-From a repository checkout, build the CLI with `make build-cli`. The executable
-is written to `tmp/bin/tlps` by default.
-
-```sh
-printf '%s\n' 'const server = { port: 8080 };' | tmp/bin/tlps '.server.port'
-```
-
-The command prints `8080`. See the [CLI guide](docs/tlps-cli.md) for options
-and query syntax.
+The optional final `default` declaration selects a constant for convenient
+decoding. Other constants remain accessible by name.
 
 ## Build from source
 
-The repository includes independent Go, C, C++, and Rust implementations.
-Run `make build` from the repository root to build them. The C library provides
-the shared ABI used by the Python and JavaScript bindings.
+From a repository checkout, run `make build` to build the language
+implementations. To build just the command-line tool, run `make build-cli`.
+The executable is written to `bin/tlps` by default.
+
+The public language baseline is v0.3.0. The specification also identifies the
+object-union discriminator behavior targeted for v0.4.0.

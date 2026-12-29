@@ -1,5 +1,6 @@
-import unittest
 import io
+import unittest
+
 from tlps import Context, HandleClosedError, ParseError
 
 

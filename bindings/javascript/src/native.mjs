@@ -26,7 +26,10 @@ if (!supportedTargets.includes(key)) {
 }
 
 const packageDir = dirname(dirname(fileURLToPath(import.meta.url)));
-const addonPath = join(packageDir, "prebuilds", key, "tlps_napi.node");
+// Source checkouts keep native build outputs outside the JavaScript package.
+const nativeRoot = existsSync(join(packageDir, "native", "CMakeLists.txt"))
+  ? join(packageDir, "../../build/bindings/javascript") : packageDir;
+const addonPath = join(nativeRoot, "prebuilds", key, "tlps_napi.node");
 if (!existsSync(addonPath)) {
   const error = new Error(`TLPS prebuild is missing for ${key}: ${addonPath}`);
   error.code = "ERR_TLPS_PREBUILD_NOT_FOUND";

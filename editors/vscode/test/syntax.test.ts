@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { leaves, parse, type SyntaxNode } from "../syntax";
+import { leaves, parse, type SyntaxNode } from "../src/syntax";
 
 function nodes(tree: ReturnType<typeof parse>, kind: SyntaxNode["kind"]): SyntaxNode[] {
   const result: SyntaxNode[] = [];

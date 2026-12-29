@@ -8,7 +8,10 @@ function fail(message) {
   throw new Error(`Package release validation failed: ${message}`);
 }
 
-export async function validatePrebuilds(packageDir = dirname(dirname(fileURLToPath(import.meta.url)))) {
+export async function validatePrebuilds(
+  packageDir = dirname(dirname(fileURLToPath(import.meta.url))),
+  expectedTargets = targets,
+) {
   const packageJSON = JSON.parse(await readFile(join(packageDir, "package.json"), "utf8"));
   const prebuildDir = join(packageDir, "prebuilds");
   if (packageJSON.name !== "@nathansan/tlps" || !/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(packageJSON.version)) {
@@ -21,11 +24,13 @@ export async function validatePrebuilds(packageDir = dirname(dirname(fileURLToPa
   }
 
   const actualTargets = (await readdir(prebuildDir)).sort();
-  if (JSON.stringify(actualTargets) !== JSON.stringify([...targets].sort())) {
-    fail(`expected prebuild targets ${targets.join(", ")}, found ${actualTargets.join(", ")}`);
+  if (!expectedTargets.length || new Set(expectedTargets).size !== expectedTargets.length ||
+      expectedTargets.some(target => !targets.includes(target)) ||
+      JSON.stringify(actualTargets) !== JSON.stringify([...expectedTargets].sort())) {
+    fail(`expected prebuild targets ${expectedTargets.join(", ")}, found ${actualTargets.join(", ")}`);
   }
 
-  for (const target of targets) {
+  for (const target of expectedTargets) {
     const library = target.startsWith("linux-") ? "libtlps_c.so.1"
       : target.startsWith("darwin-") ? "libtlps_c.1.dylib" : "tlps_c.dll";
     const directory = join(prebuildDir, target);

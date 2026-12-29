@@ -6,3 +6,5 @@ test/**
 out/test/**
 node_modules/**
 package-lock.json
+out-test/**
+src/**

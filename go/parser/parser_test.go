@@ -356,11 +356,8 @@ func TestParseHalfOpenSpans(t *testing.T) {
 	assertPartition(t, tree)
 	for _, leaf := range tree.Leaves() {
 		if leaf.Synthetic || leaf.Kind == KindEOF {
-			if leaf.Span.Start != leaf.Span.End && leaf.Kind != KindEOF {
-				// EOF is zero-width; synthetic is zero-width.
-			}
-			if leaf.Synthetic && leaf.Span.Start != leaf.Span.End {
-				t.Fatalf("synthetic span not zero-width: %+v", leaf.Span)
+			if leaf.Span.Start != leaf.Span.End {
+				t.Fatalf("synthetic or EOF span not zero-width: %+v", leaf.Span)
 			}
 			continue
 		}

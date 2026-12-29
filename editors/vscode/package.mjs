@@ -8,9 +8,15 @@ const packageDir = dirname(fileURLToPath(import.meta.url));
 const repositoryDir = resolve(packageDir, "../..");
 
 export const runtimeFiles = [
+  "out/workspace-symbols.js",
   "out/analysis.js",
-  "out/code-actions.js",
+  "out/cli-client.js",
+  "out/document-tools.js",
+  "out/query-panel.js",
+  "out/toolkit.js",
+  "out/quick-fixes.js",
   "out/completions.js",
+  "out/diagnostic-guidance.js",
   "out/diagnostics.js",
   "out/engine-worker.js",
   "out/engine.js",
@@ -90,7 +96,7 @@ function stage(target, version) {
   if (!/^[0-9A-Za-z.+-]+$/.test(packageVersion)) throw new Error(`Invalid extension version: ${packageVersion}`);
 
   const stageDir = join(repositoryDir, "build", "staging", "vscode", target);
-  const outputDir = join(repositoryDir, "build", "packages", "vscode", target);
+  const outputDir = join(repositoryDir, "dist", "vscode", target);
   preservePath(stageDir);
   mkdirSync(stageDir, { recursive: true });
   mkdirSync(outputDir, { recursive: true });
@@ -135,7 +141,7 @@ function stage(target, version) {
   writeJson(join(stageDir, "package.json"), manifest);
 
   const bindingTarget = targets[target];
-  const prebuildDir = join(repositoryDir, "bindings/javascript/prebuilds", bindingTarget);
+  const prebuildDir = join(repositoryDir, "build/bindings/javascript/prebuilds", bindingTarget);
   const engineSource = join(repositoryDir, "bindings/javascript/src");
   if (!existsSync(prebuildDir)) throw new Error(`Binding prebuild directory is missing: ${prebuildDir}`);
   cpSync(engineSource, join(stageDir, "engine/src"), { recursive: true });

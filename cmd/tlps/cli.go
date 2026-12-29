@@ -54,7 +54,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	opts, err := parseArgs(args)
 	if err != nil {
-		fmt.Fprintf(stderr, "tlps: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "tlps: %v\n", err)
 		return 2
 	}
 	if opts.help {
@@ -66,13 +66,13 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 0
 	}
 	if err := validateOptions(opts); err != nil {
-		fmt.Fprintf(stderr, "tlps: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "tlps: %v\n", err)
 		return 2
 	}
 	if opts.fromFile != "" {
 		data, err := readBounded(opts.fromFile, opts.limits.MaxInputBytes)
 		if err != nil {
-			fmt.Fprintf(stderr, "tlps: query: %v\n", err)
+			_, _ = fmt.Fprintf(stderr, "tlps: query: %v\n", err)
 			return 1
 		}
 		opts.query = string(data)
@@ -81,14 +81,14 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		opts.query = "."
 	}
 	if len(opts.query) > 1<<20 {
-		fmt.Fprintln(stderr, "tlps: query: query exceeds byte limit")
+		_, _ = fmt.Fprintln(stderr, "tlps: query: query exceeds byte limit")
 		return 1
 	}
 	var program query.Program
 	if !opts.document {
 		program, err = query.Parse(opts.query)
 		if err != nil {
-			fmt.Fprintln(stderr, err)
+			_, _ = fmt.Fprintln(stderr, err)
 			return 1
 		}
 	}
@@ -108,12 +108,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		Name: opts.name, NullInput: opts.nullInput,
 	})
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		_, _ = fmt.Fprintln(stderr, err)
 		return 1
 	}
 	if opts.document {
 		if err := writeLimited(stdout, result.Canonical, opts.limits.MaxOutputBytes); err != nil {
-			fmt.Fprintf(stderr, "tlps: output: %v\n", err)
+			_, _ = fmt.Fprintf(stderr, "tlps: output: %v\n", err)
 			return 1
 		}
 		return 0
@@ -123,21 +123,21 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		OutputBytes: int(opts.limits.MaxOutputBytes),
 	})
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		_, _ = fmt.Fprintln(stderr, err)
 		return 1
 	}
 	if opts.format == "tlps" {
 		if len(values) != 1 {
-			fmt.Fprintf(stderr, "tlps: output: TLPS output requires exactly one result, got %d\n", len(values))
+			_, _ = fmt.Fprintf(stderr, "tlps: output: TLPS output requires exactly one result, got %d\n", len(values))
 			return 1
 		}
 		data, err := encodeTLPS(values[0], opts.limits.MaxOutputBytes)
 		if err != nil {
-			fmt.Fprintf(stderr, "tlps: output: %v\n", err)
+			_, _ = fmt.Fprintf(stderr, "tlps: output: %v\n", err)
 			return 1
 		}
 		if err := writeLimited(stdout, data, opts.limits.MaxOutputBytes); err != nil {
-			fmt.Fprintf(stderr, "tlps: output: %v\n", err)
+			_, _ = fmt.Fprintf(stderr, "tlps: output: %v\n", err)
 			return 1
 		}
 	} else {
@@ -145,7 +145,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			compact: opts.compact, raw: opts.raw, sortKeys: opts.sortKeys,
 			maxBytes: opts.limits.MaxOutputBytes,
 		}); err != nil {
-			fmt.Fprintf(stderr, "tlps: output: %v\n", err)
+			_, _ = fmt.Fprintf(stderr, "tlps: output: %v\n", err)
 			return 1
 		}
 	}
@@ -166,14 +166,14 @@ func containsArg(args []string, target string) bool {
 
 func runFmt(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) > 1 {
-		fmt.Fprintln(stderr, "tlps: fmt accepts at most one PATH")
+		_, _ = fmt.Fprintln(stderr, "tlps: fmt accepts at most one PATH")
 		return 2
 	}
 	path := ""
 	if len(args) == 1 {
 		path = args[0]
 		if strings.HasPrefix(path, "-") && path != "-" {
-			fmt.Fprintf(stderr, "tlps: unknown option %q\n", path)
+			_, _ = fmt.Fprintf(stderr, "tlps: unknown option %q\n", path)
 			return 2
 		}
 	}
@@ -181,11 +181,11 @@ func runFmt(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		Path: path, Stdin: stdin, Limits: tlps.DefaultLimits(), Selection: view.DocumentSelection,
 	})
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		_, _ = fmt.Fprintln(stderr, err)
 		return 1
 	}
 	if err := writeLimited(stdout, result.Canonical, tlps.DefaultLimits().MaxOutputBytes); err != nil {
-		fmt.Fprintf(stderr, "tlps: output: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "tlps: output: %v\n", err)
 		return 1
 	}
 	return 0
@@ -430,7 +430,7 @@ func readBounded(path string, max int64) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	data, err := io.ReadAll(io.LimitReader(file, max))
 	if err != nil {
 		return nil, err
@@ -469,7 +469,7 @@ func writeLimited(w io.Writer, data []byte, max int64) error {
 }
 
 func resultTruthy(v query.Value) bool {
-	return v.Kind != query.NullKind && !(v.Kind == query.BoolKind && !v.Bool)
+	return v.Kind != query.NullKind && (v.Kind != query.BoolKind || v.Bool)
 }
 
 func versionText() string {

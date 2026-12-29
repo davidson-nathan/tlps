@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"testing"
 
 	tlps "github.com/davidson-nathan/tlps/go"
@@ -70,8 +71,7 @@ func runReadmeBasicUsage(t *testing.T) {
 func runReadmeFileParsing(t *testing.T) {
 	t.Helper()
 
-	path := "project.tlps"
-	defer os.Remove(path)
+	path := filepath.Join(t.TempDir(), "project.tlps")
 	if err := os.WriteFile(path, []byte(`const name = "demo";`), 0600); err != nil {
 		t.Fatalf("write example input: %v", err)
 	}

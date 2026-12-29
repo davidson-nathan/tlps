@@ -27,7 +27,7 @@ fn check(input: &[u8]) {
     );
     let fingerprint = |result: &Result<Document, tlps::Error>| match result {
         Ok(document) => Ok(document.canonical_with_limit(common::limits().max_output_bytes)),
-        Err(error) => Err(error.clone()),
+        Err(error) => Err(Box::new(error.clone())),
     };
     assert_eq!(
         fingerprint(&first),

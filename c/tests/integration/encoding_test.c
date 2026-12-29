@@ -17,6 +17,8 @@
         }                                                                                                              \
     } while (0)
 
+#define CHECK_CLEAN(expression) do { if (!(expression)) goto cleanup; } while (0)
+
 static char* read_file(const char* path, size_t* out_length)
 {
     FILE* file;
@@ -106,6 +108,7 @@ static int encode_matches(const char* input_name, const char* expected_name)
     size_t required = 0u;
     uint8_t* buffer = NULL;
     Tlps_EncodedBuffer* owned = NULL;
+    Tlps_EncodedBuffer* second = NULL;
     Tlps_ByteView owned_view = {0};
     Tlps_Status status;
     int result = 1;
@@ -132,57 +135,58 @@ static int encode_matches(const char* input_name, const char* expected_name)
             goto cleanup;
         }
     }
-    CHECK(Tlps_Allocator_Init(&allocator) == TLPS_STATUS_OK);
-    CHECK(Tlps_ContextOptions_Init(&options) == TLPS_STATUS_OK);
-    CHECK(Tlps_ParseOptions_Init(&parse_options) == TLPS_STATUS_OK);
-    CHECK(Tlps_EncodeOptions_Init(&encode_options) == TLPS_STATUS_OK);
+    CHECK_CLEAN(Tlps_Allocator_Init(&allocator) == TLPS_STATUS_OK);
+    CHECK_CLEAN(Tlps_ContextOptions_Init(&options) == TLPS_STATUS_OK);
+    CHECK_CLEAN(Tlps_ParseOptions_Init(&parse_options) == TLPS_STATUS_OK);
+    CHECK_CLEAN(Tlps_EncodeOptions_Init(&encode_options) == TLPS_STATUS_OK);
     options.allocator = &allocator;
-    CHECK(Tlps_Context_Create(&options, &context) == TLPS_STATUS_OK);
-    CHECK(
+    CHECK_CLEAN(Tlps_Context_Create(&options, &context) == TLPS_STATUS_OK);
+    CHECK_CLEAN(
         Tlps_Document_ParseMemory(
             context, (Tlps_ByteView){(const uint8_t*)input, input_length}, &parse_options, &document, NULL
         )
         == TLPS_STATUS_OK
     );
     status = Tlps_Document_EncodeCanonical(document, &encode_options, NULL, 0u, &required);
-    CHECK(status == TLPS_STATUS_OK);
-    CHECK(required == expected_length);
+    CHECK_CLEAN(status == TLPS_STATUS_OK);
+    CHECK_CLEAN(required == expected_length);
     buffer = (uint8_t*)malloc(required + 1u);
-    CHECK(buffer != NULL);
+    CHECK_CLEAN(buffer != NULL);
     buffer[required] = (uint8_t)0xA5;
     status = Tlps_Document_EncodeCanonical(
         document, &encode_options, buffer, required > 0u ? required - 1u : 0u, &required
     );
     if (expected_length != 0u)
     {
-        CHECK(status == TLPS_STATUS_BUFFER_TOO_SMALL);
-        CHECK(buffer[required] == (uint8_t)0xA5 || required == expected_length);
+        CHECK_CLEAN(status == TLPS_STATUS_BUFFER_TOO_SMALL);
+        CHECK_CLEAN(buffer[required] == (uint8_t)0xA5 || required == expected_length);
     }
     required = expected_length;
-    CHECK(Tlps_Document_EncodeCanonical(document, &encode_options, buffer, required, &required) == TLPS_STATUS_OK);
-    CHECK(required == expected_length);
-    CHECK(memcmp(buffer, expected, expected_length) == 0);
-    CHECK(Tlps_Document_EncodeOwned(document, &encode_options, &owned) == TLPS_STATUS_OK);
-    CHECK(Tlps_EncodedBuffer_Data(owned, &owned_view) == TLPS_STATUS_OK);
-    CHECK(owned_view.length == expected_length);
-    CHECK(memcmp(owned_view.data, expected, expected_length) == 0);
-    CHECK(Tlps_Document_ParseMemory(context, owned_view, &parse_options, &reparsed, NULL) == TLPS_STATUS_OK);
+    CHECK_CLEAN(Tlps_Document_EncodeCanonical(document, &encode_options, buffer, required, &required) == TLPS_STATUS_OK);
+    CHECK_CLEAN(required == expected_length);
+    CHECK_CLEAN(memcmp(buffer, expected, expected_length) == 0);
+    CHECK_CLEAN(Tlps_Document_EncodeOwned(document, &encode_options, &owned) == TLPS_STATUS_OK);
+    CHECK_CLEAN(Tlps_EncodedBuffer_Data(owned, &owned_view) == TLPS_STATUS_OK);
+    CHECK_CLEAN(owned_view.length == expected_length);
+    CHECK_CLEAN(memcmp(owned_view.data, expected, expected_length) == 0);
+    CHECK_CLEAN(Tlps_Document_ParseMemory(context, owned_view, &parse_options, &reparsed, NULL) == TLPS_STATUS_OK);
     {
-        Tlps_EncodedBuffer* second = NULL;
         Tlps_ByteView second_view = {0};
-        CHECK(Tlps_Document_EncodeOwned(reparsed, &encode_options, &second) == TLPS_STATUS_OK);
-        CHECK(Tlps_EncodedBuffer_Data(second, &second_view) == TLPS_STATUS_OK);
-        CHECK(second_view.length == expected_length);
-        CHECK(memcmp(second_view.data, expected, expected_length) == 0);
-        CHECK(Tlps_EncodedBuffer_Release(second) == TLPS_STATUS_OK);
+        CHECK_CLEAN(Tlps_Document_EncodeOwned(reparsed, &encode_options, &second) == TLPS_STATUS_OK);
+        CHECK_CLEAN(Tlps_EncodedBuffer_Data(second, &second_view) == TLPS_STATUS_OK);
+        CHECK_CLEAN(second_view.length == expected_length);
+        CHECK_CLEAN(memcmp(second_view.data, expected, expected_length) == 0);
+        CHECK_CLEAN(Tlps_EncodedBuffer_Release(second) == TLPS_STATUS_OK);
+        second = NULL;
     }
-    CHECK(Tlps_EncodedBuffer_Release(owned) == TLPS_STATUS_OK);
-    CHECK(Tlps_Document_Release(reparsed) == TLPS_STATUS_OK);
-    CHECK(Tlps_Document_Release(document) == TLPS_STATUS_OK);
-    CHECK(Tlps_Context_Release(context) == TLPS_STATUS_OK);
     result = 0;
 
 cleanup:
+    if (second != NULL && Tlps_EncodedBuffer_Release(second) != TLPS_STATUS_OK) result = 1;
+    if (owned != NULL && Tlps_EncodedBuffer_Release(owned) != TLPS_STATUS_OK) result = 1;
+    if (reparsed != NULL && Tlps_Document_Release(reparsed) != TLPS_STATUS_OK) result = 1;
+    if (document != NULL && Tlps_Document_Release(document) != TLPS_STATUS_OK) result = 1;
+    if (context != NULL && Tlps_Context_Release(context) != TLPS_STATUS_OK) result = 1;
     free(buffer);
     free(input);
     free(expected);
@@ -208,6 +212,7 @@ static int test_roundtrip_bounds_and_value_encoding(void)
     uint8_t* buffer = NULL;
     uint8_t* second = NULL;
     Tlps_Status status;
+    int result = 1;
     const char* source = "const z = {\"default\": \"reserved\", \"lib-a\": \"ok\", "
                          "plain: 2,};\n"
                          "const alias = z;\n"
@@ -217,77 +222,80 @@ static int test_roundtrip_bounds_and_value_encoding(void)
                            "const alias = z;\n"
                            "default alias;\n";
 
-    CHECK(Tlps_Allocator_Init(&allocator) == TLPS_STATUS_OK);
-    CHECK(Tlps_ContextOptions_Init(&context_options) == TLPS_STATUS_OK);
-    CHECK(Tlps_ParseOptions_Init(&parse_options) == TLPS_STATUS_OK);
-    CHECK(Tlps_EncodeOptions_Init(&encode_options) == TLPS_STATUS_OK);
+    CHECK_CLEAN(Tlps_Allocator_Init(&allocator) == TLPS_STATUS_OK);
+    CHECK_CLEAN(Tlps_ContextOptions_Init(&context_options) == TLPS_STATUS_OK);
+    CHECK_CLEAN(Tlps_ParseOptions_Init(&parse_options) == TLPS_STATUS_OK);
+    CHECK_CLEAN(Tlps_EncodeOptions_Init(&encode_options) == TLPS_STATUS_OK);
     context_options.allocator = &allocator;
-    CHECK(Tlps_Context_Create(&context_options, &context) == TLPS_STATUS_OK);
-    CHECK(
+    CHECK_CLEAN(Tlps_Context_Create(&context_options, &context) == TLPS_STATUS_OK);
+    CHECK_CLEAN(
         Tlps_Document_ParseMemory(
             context, (Tlps_ByteView){(const uint8_t*)source, strlen(source)}, &parse_options, &document, NULL
         )
         == TLPS_STATUS_OK
     );
     status = Tlps_Document_EncodeCanonical(document, &encode_options, NULL, 0u, &required);
-    CHECK(status == TLPS_STATUS_OK);
-    CHECK(required == strlen(expected));
+    CHECK_CLEAN(status == TLPS_STATUS_OK);
+    CHECK_CLEAN(required == strlen(expected));
     buffer = (uint8_t*)malloc(required + 1u);
     second = (uint8_t*)malloc(required + 1u);
-    CHECK(buffer != NULL && second != NULL);
+    CHECK_CLEAN(buffer != NULL && second != NULL);
     memset(buffer, 0xA5, required + 1u);
     status = Tlps_Document_EncodeCanonical(
         document, &encode_options, buffer, required == 0u ? 0u : required - 1u, &second_required
     );
-    CHECK(status == TLPS_STATUS_BUFFER_TOO_SMALL);
-    CHECK(second_required == required);
+    CHECK_CLEAN(status == TLPS_STATUS_BUFFER_TOO_SMALL);
+    CHECK_CLEAN(second_required == required);
     for (size_t index = 0u; index <= required; ++index)
     {
-        CHECK(buffer[index] == 0xA5);
+        CHECK_CLEAN(buffer[index] == 0xA5);
     }
-    CHECK(
+    CHECK_CLEAN(
         Tlps_Document_EncodeCanonical(document, &encode_options, buffer, required, &second_required) == TLPS_STATUS_OK
     );
-    CHECK(second_required == required);
-    CHECK(memcmp(buffer, expected, required) == 0);
-    CHECK(
+    CHECK_CLEAN(second_required == required);
+    CHECK_CLEAN(memcmp(buffer, expected, required) == 0);
+    CHECK_CLEAN(
         Tlps_Document_EncodeCanonical(document, &encode_options, second, required, &second_required) == TLPS_STATUS_OK
     );
-    CHECK(memcmp(buffer, second, required) == 0);
-    CHECK(Tlps_Document_EncodeOwned(document, &encode_options, &owned) == TLPS_STATUS_OK);
-    CHECK(Tlps_EncodedBuffer_Data(owned, &owned_view) == TLPS_STATUS_OK);
-    CHECK(owned_view.length == required);
-    CHECK(memcmp(owned_view.data, expected, required) == 0);
-    CHECK(Tlps_Document_ParseMemory(context, owned_view, &parse_options, &reparsed, NULL) == TLPS_STATUS_OK);
-    CHECK(
+    CHECK_CLEAN(memcmp(buffer, second, required) == 0);
+    CHECK_CLEAN(Tlps_Document_EncodeOwned(document, &encode_options, &owned) == TLPS_STATUS_OK);
+    CHECK_CLEAN(Tlps_EncodedBuffer_Data(owned, &owned_view) == TLPS_STATUS_OK);
+    CHECK_CLEAN(owned_view.length == required);
+    CHECK_CLEAN(memcmp(owned_view.data, expected, required) == 0);
+    CHECK_CLEAN(Tlps_Document_ParseMemory(context, owned_view, &parse_options, &reparsed, NULL) == TLPS_STATUS_OK);
+    CHECK_CLEAN(
         Tlps_Document_EncodeCanonical(reparsed, &encode_options, second, required, &second_required) == TLPS_STATUS_OK
     );
-    CHECK(second_required == required);
-    CHECK(memcmp(second, expected, required) == 0);
-    CHECK(Tlps_Document_Value(document, (Tlps_TextView){"alias", 5u}, &alias) == TLPS_STATUS_OK);
-    CHECK(Tlps_Value_EncodeCanonical(alias, &encode_options, NULL, 0u, &second_required) == TLPS_STATUS_OK);
-    CHECK(second_required == 1u);
-    CHECK(Tlps_Value_EncodeCanonical(alias, &encode_options, second, 1u, &second_required) == TLPS_STATUS_OK);
-    CHECK(second[0] == (uint8_t)'z');
-    CHECK(Tlps_EncodedBuffer_Release(owned) == TLPS_STATUS_OK);
+    CHECK_CLEAN(second_required == required);
+    CHECK_CLEAN(memcmp(second, expected, required) == 0);
+    CHECK_CLEAN(Tlps_Document_Value(document, (Tlps_TextView){"alias", 5u}, &alias) == TLPS_STATUS_OK);
+    CHECK_CLEAN(Tlps_Value_EncodeCanonical(alias, &encode_options, NULL, 0u, &second_required) == TLPS_STATUS_OK);
+    CHECK_CLEAN(second_required == 1u);
+    CHECK_CLEAN(Tlps_Value_EncodeCanonical(alias, &encode_options, second, 1u, &second_required) == TLPS_STATUS_OK);
+    CHECK_CLEAN(second[0] == (uint8_t)'z');
+    CHECK_CLEAN(Tlps_EncodedBuffer_Release(owned) == TLPS_STATUS_OK);
     owned = NULL;
     encode_options.max_output_bytes = required;
-    CHECK(Tlps_Document_EncodeOwned(document, &encode_options, &owned) == TLPS_STATUS_OK);
-    CHECK(owned != NULL);
-    CHECK(Tlps_EncodedBuffer_Release(owned) == TLPS_STATUS_OK);
+    CHECK_CLEAN(Tlps_Document_EncodeOwned(document, &encode_options, &owned) == TLPS_STATUS_OK);
+    CHECK_CLEAN(owned != NULL);
+    CHECK_CLEAN(Tlps_EncodedBuffer_Release(owned) == TLPS_STATUS_OK);
     owned = NULL;
     encode_options.max_output_bytes = required == 0u ? 1u : required - 1u;
-    CHECK(Tlps_Document_EncodeOwned(document, &encode_options, &owned) == TLPS_STATUS_LIMIT_EXCEEDED);
-    CHECK(owned == NULL);
+    CHECK_CLEAN(Tlps_Document_EncodeOwned(document, &encode_options, &owned) == TLPS_STATUS_LIMIT_EXCEEDED);
+    CHECK_CLEAN(owned == NULL);
     required = 0u;
-    CHECK(Tlps_Document_EncodeCanonical(document, &encode_options, NULL, 0u, &required) == TLPS_STATUS_LIMIT_EXCEEDED);
-    CHECK(required == 0u);
-    CHECK(Tlps_Document_Release(reparsed) == TLPS_STATUS_OK);
-    CHECK(Tlps_Document_Release(document) == TLPS_STATUS_OK);
-    CHECK(Tlps_Context_Release(context) == TLPS_STATUS_OK);
+    CHECK_CLEAN(Tlps_Document_EncodeCanonical(document, &encode_options, NULL, 0u, &required) == TLPS_STATUS_LIMIT_EXCEEDED);
+    CHECK_CLEAN(required == 0u);
+    result = 0;
+cleanup:
+    if (owned != NULL && Tlps_EncodedBuffer_Release(owned) != TLPS_STATUS_OK) result = 1;
+    if (reparsed != NULL && Tlps_Document_Release(reparsed) != TLPS_STATUS_OK) result = 1;
+    if (document != NULL && Tlps_Document_Release(document) != TLPS_STATUS_OK) result = 1;
+    if (context != NULL && Tlps_Context_Release(context) != TLPS_STATUS_OK) result = 1;
     free(buffer);
     free(second);
-    return 0;
+    return result;
 }
 
 static int test_control_byte_canonical_escape(void)

@@ -1,5 +1,6 @@
-import unittest
 import ctypes
+import unittest
+
 from tlps import _abi
 
 

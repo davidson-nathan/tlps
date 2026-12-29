@@ -49,14 +49,6 @@ func cookStringLiteralWithOffset(raw string) (cooked string, errMsg string, errO
 	return cooked, "", 0, false
 }
 
-// decodeStringInterior applies TLPS escape rules to the bytes between the
-// opening and closing quotes. On error it returns any content decoded so far
-// and a diagnostic message matching the language specification wording.
-func decodeStringInterior(s string) (string, string) {
-	cooked, errMsg, _, _ := decodeStringInteriorWithOffset(s)
-	return cooked, errMsg
-}
-
 func decodeStringInteriorWithOffset(s string) (string, string, int, bool) {
 	var out strings.Builder
 	out.Grow(len(s))
@@ -96,9 +88,10 @@ func decodeStringInteriorWithOffset(s string) (string, string, int, bool) {
 			out.WriteByte('\t')
 		case 'x', 'u', 'U':
 			digits := 2
-			if s[i] == 'u' {
+			switch s[i] {
+			case 'u':
 				digits = 4
-			} else if s[i] == 'U' {
+			case 'U':
 				digits = 8
 			}
 			if i+digits >= len(s) {

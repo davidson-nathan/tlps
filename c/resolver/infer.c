@@ -497,6 +497,7 @@ static Tlps_Status resolve_struct_value(Tlps_Resolver *resolver,
                                     child_path,
                                     &child);
         if (status != TLPS_STATUS_OK) return status;
+        if (child == NULL) return TLPS_STATUS_INTERNAL_ERROR;
         if (field == NULL)
         {
             child->extra = TLPS_TRUE;

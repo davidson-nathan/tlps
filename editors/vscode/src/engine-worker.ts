@@ -1,11 +1,12 @@
 import { parentPort } from "node:worker_threads";
 import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 interface Binding {
   native: { abiGetInfo(): Record<string, unknown> };
   parse(text: string): {
+    canonical(): string;
     declarations: Array<{ info: Record<string, unknown> }>;
     schema: BindingSchema;
     close(): void;
@@ -60,14 +61,14 @@ void loadBinding().then(
       if (message?.type !== "analyze") return;
       const text = typeof message.text === "string" ? message.text : "";
       const schemaSlice = typeof message.schemaSlice === "string" ? message.schemaSlice : "";
-      port.postMessage({ type: "result", id: message.id, snapshot: analyze(binding, text, schemaSlice) });
+      port.postMessage({ type: "result", id: message.id, snapshot: analyze(binding, text, schemaSlice, message.canonical === true) });
     });
   },
   (error: unknown) => port.postMessage({ type: "unavailable", message: describeError(error) }),
 );
 
 async function loadBinding(): Promise<{ binding: Binding }> {
-  const extensionRoot = resolve(__dirname, "..");
+  const extensionRoot = resolve(__dirname, basename(__dirname) === "src" ? "../.." : "..");
   const candidates = [
     resolve(extensionRoot, "engine", "src", "index.mjs"),
     resolve(extensionRoot, "..", "..", "bindings", "javascript", "src", "index.mjs"),
@@ -81,7 +82,7 @@ async function loadBinding(): Promise<{ binding: Binding }> {
   return { binding: (await import(pathToFileURL(modulePath).href)) as Binding };
 }
 
-function analyze(binding: Binding, text: string, schemaSlice: string): Record<string, unknown> {
+function analyze(binding: Binding, text: string, schemaSlice: string, canonical: boolean): Record<string, unknown> {
   try {
     const document = binding.parse(text);
     try {
@@ -90,6 +91,7 @@ function analyze(binding: Binding, text: string, schemaSlice: string): Record<st
         diagnostics: [],
         schema: summarizeSchema(document.schema, document.declarations),
         schemaOrigin: "document",
+        ...(canonical ? { canonical: document.canonical() } : {}),
       };
     } finally {
       document.close();
@@ -133,11 +135,13 @@ function summarizeSchema(
         required: Boolean(field.required),
         optional: Boolean(field.optional),
         hasDefault: Boolean(field.hasDefault),
+        ...(field.defaultValue ? { defaultValue: displayValue(field.defaultValue) } : {}),
       };
     });
     const members = Array.from({ length: info.kind === 21 ? type.enumMemberCount : 0 }, (_, memberIndex) => {
       const member = type.enumMemberAt(memberIndex).info;
-      return { name: String(member.name ?? ""), value: plain(member.value) };
+      return { name: String(member.name ?? ""), value: member.value ? member.value.toJS({ numbers: "string" }) : undefined,
+        literal: member.value ? displayValue(member.value) : undefined };
     });
     const branches = info.branches.map(typeLabel);
     const union = info.kind === 23 ? type.unionInfo : {};
@@ -164,6 +168,18 @@ function summarizeSchema(
     };
   });
   return { types, valueFacts };
+}
+
+function displayValue(value: any, depth = 0): string | undefined {
+  if (depth > 64) return undefined;
+  try {
+    const category = value.info.category;
+    if (category === 4) return value.scalar.canonical();
+    if (category === 5) return `[${value.children.map((child: any) => displayValue(child, depth + 1) ?? "…").join(", ")}]`;
+    if (category === 6) return `{${value.keys.map((key: string) =>
+      `${JSON.stringify(key)}: ${displayValue(value.get(key), depth + 1) ?? "…"}`).join(", ")}}`;
+    return JSON.stringify(value.scalar);
+  } catch { return undefined; }
 }
 
 function typeLabel(type: BindingType, depth = 0): string {

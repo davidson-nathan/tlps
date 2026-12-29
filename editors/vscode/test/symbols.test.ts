@@ -8,8 +8,8 @@ import {
   TlpsDocumentSymbolProvider,
   TlpsFoldingRangeProvider,
   TlpsSelectionRangeProvider,
-} from "../symbols";
-import { TlpsSemanticTokensProvider } from "../semantic-tokens";
+} from "../src/symbols";
+import { TlpsSemanticTokensProvider } from "../src/semantic-tokens";
 
 const root = resolve(__dirname, "../../../../");
 

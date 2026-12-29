@@ -3,7 +3,7 @@ package main
 import "os"
 
 var (
-	buildVersion         = ""
+	buildVersion         = "v0.3.0"
 	specificationVersion = "v0.3.0"
 	apiRevision          = "ff34bf2198bed34a1c8f35e80c29330a281b1600"
 )

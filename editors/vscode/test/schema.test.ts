@@ -4,8 +4,8 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
 import test from "node:test";
-import { expectedTypeAt, mergeSchemaSnapshot, schemaSlice, type SchemaSnapshot } from "../schema";
-import { parse } from "../syntax";
+import { expectedTypeAt, mergeSchemaSnapshot, schemaSlice, type SchemaSnapshot } from "../src/schema";
+import { parse } from "../src/syntax";
 
 interface WorkerMessage {
   type: string;
@@ -139,7 +139,7 @@ test("malformed optional constructors do not throw while resolving provider type
 });
 
 async function readyWorker(): Promise<Worker> {
-  const worker = new Worker(resolve(__dirname, "../engine-worker.js"));
+  const worker = new Worker(resolve(__dirname, "../../out/engine-worker.js"));
   try {
     const message = await nextMessage(worker, (item) => item.type === "ready" || item.type === "unavailable");
     assert.equal(message.type, "ready", String(message.message ?? ""));
@@ -186,6 +186,7 @@ function referenceSchema(schema: any, declarations: Array<{ info: any }>): Schem
           required: field.required,
           optional: field.optional,
           hasDefault: field.hasDefault,
+          ...(field.defaultValue ? { defaultValue: referenceLiteral(field.defaultValue) } : {}),
         };
       });
       const union = info.kind === 23 ? type.unionInfo : {};
@@ -196,7 +197,8 @@ function referenceSchema(schema: any, declarations: Array<{ info: any }>): Schem
         fields,
         members: Array.from({ length: info.kind === 21 ? type.enumMemberCount : 0 }, (_, memberIndex) => {
           const member = type.enumMemberAt(memberIndex).info;
-          return { name: member.name, value: plain(member.value) };
+          return { name: member.name, value: member.value ? member.value.toJS({ numbers: "string" }) : undefined,
+            literal: member.value ? referenceLiteral(member.value) : undefined };
         }),
         branches: info.branches.map(displayType),
         branchLabels: info.branches.flatMap(unionLabels),
@@ -241,4 +243,13 @@ function plain(value: any): any {
     if (typeof child !== "function" && key !== "_handle" && key !== "_owner") result[key] = plain(child);
   }
   return result;
+}
+
+function referenceLiteral(value: any): string | undefined {
+  const category = value.info.category;
+  if (category === 4) return value.scalar.canonical();
+  if (category === 5) return `[${value.children.map((child: any) => referenceLiteral(child)).join(", ")}]`;
+  if (category === 6) return `{${value.keys.map((key: string) =>
+    `${JSON.stringify(key)}: ${referenceLiteral(value.get(key))}`).join(", ")}}`;
+  return JSON.stringify(value.scalar);
 }

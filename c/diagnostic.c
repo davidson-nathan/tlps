@@ -123,9 +123,9 @@ static Tlps_Status copy_bounded_text(const Tlps_Allocator *allocator,
     }
     *out_text = NULL;
     *out_size = 0u;
-    if (source.length != 0u && source.data == NULL)
+    if (source.data == NULL)
     {
-        return TLPS_STATUS_INVALID_ARGUMENT;
+        return source.length == 0u ? TLPS_STATUS_OK : TLPS_STATUS_INVALID_ARGUMENT;
     }
     if (limits.max_string_bytes < limit)
     {

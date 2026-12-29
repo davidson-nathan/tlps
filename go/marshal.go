@@ -336,23 +336,23 @@ func (d *Document) marshalDocumentWithLimits(limits Limits) ([]byte, error) {
 			if err := checkCanonicalValue(declaration.value, budget); err != nil {
 				return nil, fmt.Errorf("tlps: %w", err)
 			}
-			buf.WriteString("const ")
-			buf.WriteString(declaration.name)
+			_, _ = buf.WriteString("const ")
+			_, _ = buf.WriteString(declaration.name)
 			if declaration.declaredType != nil {
-				buf.WriteString(": ")
-				buf.WriteString(declaration.declaredType.String())
+				_, _ = buf.WriteString(": ")
+				_, _ = buf.WriteString(declaration.declaredType.String())
 			}
-			buf.WriteString(" = ")
+			_, _ = buf.WriteString(" = ")
 			if declaration.refPos != (lexer.Position{}) && len(declaration.dependencies) == 1 {
-				buf.WriteString(declaration.dependencies[0])
+				_, _ = buf.WriteString(declaration.dependencies[0])
 			} else {
 				if err := writeValueRecordAt(buf, declaration.value, 0, effectiveLimits); err != nil {
 					return nil, err
 				}
 			}
-			buf.WriteString(";\n")
+			_, _ = buf.WriteString(";\n")
 		case DeclarationType:
-			fmt.Fprintf(buf, "type %s = %s;\n", declaration.name, declaration.declaredType)
+			_, _ = fmt.Fprintf(buf, "type %s = %s;\n", declaration.name, declaration.declaredType)
 		case DeclarationStruct:
 			for _, name := range declaration.structDef.fields {
 				if value := declaration.structDef.fieldDefs[name].defaultValue; value != nil {
@@ -374,7 +374,7 @@ func (d *Document) marshalDocumentWithLimits(limits Limits) ([]byte, error) {
 				return nil, err
 			}
 		case DeclarationDefault:
-			fmt.Fprintf(buf, "default %s;\n", declaration.name)
+			_, _ = fmt.Fprintf(buf, "default %s;\n", declaration.name)
 		}
 		if err := buf.Err(); err != nil {
 			return nil, err
@@ -556,39 +556,39 @@ func checkNumberLimit(value string, limits Limits) error {
 }
 
 func writeStructDeclaration(buf *outputBuffer, def *structDefinition, limits Limits) error {
-	fmt.Fprintf(buf, "struct %s {\n", def.name)
+	_, _ = fmt.Fprintf(buf, "struct %s {\n", def.name)
 	for _, name := range def.fields {
 		field := def.fieldDefs[name]
-		buf.WriteString("    ")
-		buf.WriteString(name)
+		_, _ = buf.WriteString("    ")
+		_, _ = buf.WriteString(name)
 		if field.typ != nil {
-			buf.WriteString(": ")
-			buf.WriteString(field.typ.String())
+			_, _ = buf.WriteString(": ")
+			_, _ = buf.WriteString(field.typ.String())
 		}
 		if field.defaultValue != nil {
-			buf.WriteString(" = ")
+			_, _ = buf.WriteString(" = ")
 			if err := writeValueRecordAt(buf, field.defaultValue, 1, limits); err != nil {
 				return err
 			}
 		}
-		buf.WriteString(";\n")
+		_, _ = buf.WriteString(";\n")
 	}
-	buf.WriteString("};\n")
+	_, _ = buf.WriteString("};\n")
 	return nil
 }
 
 func writeEnumDeclaration(buf *outputBuffer, def *enumDefinition, limits Limits) error {
-	fmt.Fprintf(buf, "enum %s: %s {\n", def.name, def.underlying)
+	_, _ = fmt.Fprintf(buf, "enum %s: %s {\n", def.name, def.underlying)
 	for _, member := range def.members {
-		buf.WriteString("    ")
-		buf.WriteString(member.name)
-		buf.WriteString(" = ")
+		_, _ = buf.WriteString("    ")
+		_, _ = buf.WriteString(member.name)
+		_, _ = buf.WriteString(" = ")
 		if err := writeValueRecordAt(buf, member.value, 1, limits); err != nil {
 			return err
 		}
-		buf.WriteString(";\n")
+		_, _ = buf.WriteString(";\n")
 	}
-	buf.WriteString("};\n")
+	_, _ = buf.WriteString("};\n")
 	return nil
 }
 
@@ -596,20 +596,20 @@ func writeEnumDeclaration(buf *outputBuffer, def *enumDefinition, limits Limits)
 // representation. Source-position metadata is used only for limit errors.
 func writeValueRecordAt(buf *outputBuffer, value *valueRecord, level int, limits Limits) error {
 	if value == nil {
-		buf.WriteString("null")
+		_, _ = buf.WriteString("null")
 		return nil
 	}
 	switch value.kind {
 	case valueNull:
-		buf.WriteString("null")
+		_, _ = buf.WriteString("null")
 	case valueBool:
-		buf.WriteString(strconv.FormatBool(value.boolVal))
+		_, _ = buf.WriteString(strconv.FormatBool(value.boolVal))
 	case valueString:
 		quoted, err := quoteCanonicalString(value.stringVal)
 		if err != nil {
 			return err
 		}
-		buf.WriteString(quoted)
+		_, _ = buf.WriteString(quoted)
 	case valueNumber:
 		if kind := numericKind(value.typ); kind == TypeFloat32 || kind == TypeFloat64 {
 			equal, err := value.numberVal.EqualWithLimits(Number("0"), limits)
@@ -617,74 +617,74 @@ func writeValueRecordAt(buf *outputBuffer, value *valueRecord, level int, limits
 				return encodingLimit("number comparison limit exceeded")
 			}
 			if equal {
-				buf.WriteString("0")
+				_, _ = buf.WriteString("0")
 				break
 			}
 		}
-		buf.WriteString(value.numberVal.String())
+		_, _ = buf.WriteString(value.numberVal.String())
 	case valueArray:
-		buf.WriteByte('[')
+		_ = buf.WriteByte('[')
 		for i, child := range value.array {
 			if i > 0 {
-				buf.WriteString(", ")
+				_, _ = buf.WriteString(", ")
 			}
 			if err := writeValueRecordAt(buf, child, level, limits); err != nil {
 				return err
 			}
 		}
-		buf.WriteByte(']')
+		_ = buf.WriteByte(']')
 	case valueObject:
 		if value.structName != "" {
 			if value.unionDiscriminator != "" {
 				return fmt.Errorf("tlps: union discriminator cannot be encoded on struct instantiation %s", value.structName)
 			}
-			buf.WriteString(value.structName)
+			_, _ = buf.WriteString(value.structName)
 			if value.forced {
-				buf.WriteByte('!')
+				_ = buf.WriteByte('!')
 			}
-			buf.WriteByte('{')
+			_ = buf.WriteByte('{')
 			keys := value.objectKeys
 			first := true
 			for _, key := range keys {
 				if !first {
-					buf.WriteString(", ")
+					_, _ = buf.WriteString(", ")
 				}
 				first = false
-				buf.WriteString(formatObjectKey(key))
-				buf.WriteString(" = ")
+				_, _ = buf.WriteString(formatObjectKey(key))
+				_, _ = buf.WriteString(" = ")
 				if err := writeValueRecordAt(buf, value.object[key], level, limits); err != nil {
 					return err
 				}
 			}
-			buf.WriteByte('}')
+			_ = buf.WriteByte('}')
 			break
 		}
-		buf.WriteByte('{')
+		_ = buf.WriteByte('{')
 		if value.unionDiscriminator != "" {
 			quoted, err := quoteCanonicalString(unionDiscriminatorKey)
 			if err != nil {
 				return err
 			}
-			buf.WriteString(quoted)
-			buf.WriteString(": ")
+			_, _ = buf.WriteString(quoted)
+			_, _ = buf.WriteString(": ")
 			quoted, err = quoteCanonicalString(value.unionDiscriminator)
 			if err != nil {
 				return err
 			}
-			buf.WriteString(quoted)
+			_, _ = buf.WriteString(quoted)
 		}
 		keys := value.objectKeys
 		for i, key := range keys {
 			if i > 0 || value.unionDiscriminator != "" {
-				buf.WriteString(", ")
+				_, _ = buf.WriteString(", ")
 			}
-			buf.WriteString(formatObjectKey(key))
-			buf.WriteString(": ")
+			_, _ = buf.WriteString(formatObjectKey(key))
+			_, _ = buf.WriteString(": ")
 			if err := writeValueRecordAt(buf, value.object[key], level, limits); err != nil {
 				return err
 			}
 		}
-		buf.WriteByte('}')
+		_ = buf.WriteByte('}')
 	default:
 		return fmt.Errorf("tlps: unsupported internal value kind %d", value.kind)
 	}
@@ -760,7 +760,7 @@ func (b *Builder) Build() (*Document, error) {
 		}
 	}
 	if b.defaultName != "" {
-		fmt.Fprintf(buf, "default %s;\n", b.defaultName)
+		_, _ = fmt.Fprintf(buf, "default %s;\n", b.defaultName)
 	}
 	if err := buf.Err(); err != nil {
 		return nil, err
@@ -915,11 +915,6 @@ func validIdentifier(name string) bool {
 		return false
 	}
 	return next().Kind == lexer.KindAssign
-}
-
-func reindent(data []byte, prefix, indent string) []byte {
-	result, _ := reindentWithLimit(data, prefix, indent, -1)
-	return result
 }
 
 func reindentWithLimit(data []byte, prefix, indent string, max int64) ([]byte, error) {
@@ -1178,7 +1173,7 @@ func writeConst(name string, rv reflect.Value, buf *outputBuffer, state *marshal
 			return err
 		}
 		defer leave()
-		fmt.Fprintf(buf, "const %s = null;\n", name)
+		_, _ = fmt.Fprintf(buf, "const %s = null;\n", name)
 		return nil
 	}
 	// Handle null for pointer types
@@ -1188,7 +1183,7 @@ func writeConst(name string, rv reflect.Value, buf *outputBuffer, state *marshal
 			return err
 		}
 		defer leave()
-		fmt.Fprintf(buf, "const %s = null;\n", name)
+		_, _ = fmt.Fprintf(buf, "const %s = null;\n", name)
 		return nil
 	}
 
@@ -1199,7 +1194,7 @@ func writeConst(name string, rv reflect.Value, buf *outputBuffer, state *marshal
 			return err
 		}
 		defer leave()
-		fmt.Fprintf(buf, "const %s = null;\n", name)
+		_, _ = fmt.Fprintf(buf, "const %s = null;\n", name)
 		return nil
 	}
 	for rv.Kind() == reflect.Interface && !rv.IsNil() {
@@ -1214,7 +1209,7 @@ func writeConst(name string, rv reflect.Value, buf *outputBuffer, state *marshal
 				return err
 			}
 			defer leave()
-			fmt.Fprintf(buf, "const %s = null;\n", name)
+			_, _ = fmt.Fprintf(buf, "const %s = null;\n", name)
 			return nil
 		}
 		leave, ok := state.enterReference(rv)
@@ -1236,7 +1231,7 @@ func writeConst(name string, rv reflect.Value, buf *outputBuffer, state *marshal
 		if err := numberLimitError(string(number), state.limits); err != nil {
 			return encodingLimit("number digit or exponent limit exceeded")
 		}
-		fmt.Fprintf(buf, "const %s = %s;\n", name, number)
+		_, _ = fmt.Fprintf(buf, "const %s = %s;\n", name, number)
 		return nil
 	}
 
@@ -1249,20 +1244,20 @@ func writeConst(name string, rv reflect.Value, buf *outputBuffer, state *marshal
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(buf, "const %s = %s;\n", name, quoted)
+		_, _ = fmt.Fprintf(buf, "const %s = %s;\n", name, quoted)
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
 		// Integers are marshaled as exact decimal number literals.
 		literal := strconv.FormatInt(rv.Int(), 10)
 		if err := checkNumberLimit(literal, state.limits); err != nil {
 			return err
 		}
-		fmt.Fprintf(buf, "const %s = %s;\n", name, literal)
+		_, _ = fmt.Fprintf(buf, "const %s = %s;\n", name, literal)
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
 		literal := strconv.FormatUint(rv.Uint(), 10)
 		if err := checkNumberLimit(literal, state.limits); err != nil {
 			return err
 		}
-		fmt.Fprintf(buf, "const %s = %s;\n", name, literal)
+		_, _ = fmt.Fprintf(buf, "const %s = %s;\n", name, literal)
 	case reflect.Float32, reflect.Float64:
 		if math.IsNaN(rv.Float()) || math.IsInf(rv.Float(), 0) {
 			return fmt.Errorf("tlps: cannot marshal non-finite float")
@@ -1275,9 +1270,9 @@ func writeConst(name string, rv reflect.Value, buf *outputBuffer, state *marshal
 		if err := checkNumberLimit(literal, state.limits); err != nil {
 			return err
 		}
-		fmt.Fprintf(buf, "const %s = %s;\n", name, literal)
+		_, _ = fmt.Fprintf(buf, "const %s = %s;\n", name, literal)
 	case reflect.Bool:
-		fmt.Fprintf(buf, "const %s = %t;\n", name, rv.Bool())
+		_, _ = fmt.Fprintf(buf, "const %s = %t;\n", name, rv.Bool())
 	case reflect.Interface:
 		return writeElement(rv, buf, state)
 	case reflect.Slice, reflect.Array:
@@ -1301,16 +1296,16 @@ func writeSliceConst(name string, rv reflect.Value, buf *outputBuffer, state *ma
 		return marshalCycleDiagnostic()
 	}
 	defer leave()
-	fmt.Fprintf(buf, "const %s = [", name)
+	_, _ = fmt.Fprintf(buf, "const %s = [", name)
 	for i := 0; i < rv.Len(); i++ {
 		if i > 0 {
-			buf.WriteString(", ")
+			_, _ = buf.WriteString(", ")
 		}
 		if err := writeElement(rv.Index(i), buf, state); err != nil {
 			return err
 		}
 	}
-	buf.WriteString("];\n")
+	_, _ = buf.WriteString("];\n")
 	return nil
 }
 
@@ -1321,7 +1316,7 @@ func writeElement(rv reflect.Value, buf *outputBuffer, state *marshalState) erro
 			return err
 		}
 		defer leave()
-		buf.WriteString("null")
+		_, _ = buf.WriteString("null")
 		return nil
 	}
 	// Nulls and interface/pointer wrappers are not semantic value nodes.
@@ -1331,7 +1326,7 @@ func writeElement(rv reflect.Value, buf *outputBuffer, state *marshalState) erro
 			return err
 		}
 		defer leave()
-		buf.WriteString("null")
+		_, _ = buf.WriteString("null")
 		return nil
 	}
 	if rv.Kind() == reflect.Interface && rv.IsNil() {
@@ -1340,13 +1335,13 @@ func writeElement(rv reflect.Value, buf *outputBuffer, state *marshalState) erro
 			return err
 		}
 		defer leave()
-		buf.WriteString("null")
+		_, _ = buf.WriteString("null")
 		return nil
 	}
 
 	for rv.Kind() == reflect.Pointer {
 		if rv.IsNil() {
-			buf.WriteString("null")
+			_, _ = buf.WriteString("null")
 			return nil
 		}
 		leave, ok := state.enterReference(rv)
@@ -1363,7 +1358,7 @@ func writeElement(rv reflect.Value, buf *outputBuffer, state *marshalState) erro
 				return err
 			}
 			defer leave()
-			buf.WriteString("null")
+			_, _ = buf.WriteString("null")
 			return nil
 		}
 		rv = rv.Elem()
@@ -1380,7 +1375,7 @@ func writeElement(rv reflect.Value, buf *outputBuffer, state *marshalState) erro
 		if err := checkNumberLimit(string(number), state.limits); err != nil {
 			return err
 		}
-		buf.WriteString(string(number))
+		_, _ = buf.WriteString(string(number))
 		return nil
 	}
 
@@ -1402,19 +1397,19 @@ func writeElement(rv reflect.Value, buf *outputBuffer, state *marshalState) erro
 		if err != nil {
 			return err
 		}
-		buf.WriteString(quoted)
+		_, _ = buf.WriteString(quoted)
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
 		literal := strconv.FormatInt(rv.Int(), 10)
 		if err := checkNumberLimit(literal, state.limits); err != nil {
 			return err
 		}
-		buf.WriteString(literal)
+		_, _ = buf.WriteString(literal)
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
 		literal := strconv.FormatUint(rv.Uint(), 10)
 		if err := checkNumberLimit(literal, state.limits); err != nil {
 			return err
 		}
-		buf.WriteString(literal)
+		_, _ = buf.WriteString(literal)
 	case reflect.Float32, reflect.Float64:
 		if math.IsNaN(rv.Float()) || math.IsInf(rv.Float(), 0) {
 			return fmt.Errorf("tlps: cannot marshal non-finite float")
@@ -1424,16 +1419,16 @@ func writeElement(rv reflect.Value, buf *outputBuffer, state *marshalState) erro
 			bitSize = 32
 		}
 		if rv.Float() == 0 {
-			buf.WriteString("0")
+			_, _ = buf.WriteString("0")
 			break
 		}
 		literal := strconv.FormatFloat(rv.Float(), 'f', -1, bitSize)
 		if err := checkNumberLimit(literal, state.limits); err != nil {
 			return err
 		}
-		buf.WriteString(literal)
+		_, _ = buf.WriteString(literal)
 	case reflect.Bool:
-		buf.WriteString(strconv.FormatBool(rv.Bool()))
+		_, _ = buf.WriteString(strconv.FormatBool(rv.Bool()))
 	case reflect.Slice:
 		if err := state.budget.chargeArray(lexer.Position{}, rv.Len(), PhaseEncoding); err != nil {
 			return err
@@ -1443,30 +1438,30 @@ func writeElement(rv reflect.Value, buf *outputBuffer, state *marshalState) erro
 			return marshalCycleDiagnostic()
 		}
 		defer leave()
-		buf.WriteString("[")
+		_, _ = buf.WriteString("[")
 		for i := 0; i < rv.Len(); i++ {
 			if i > 0 {
-				buf.WriteString(", ")
+				_, _ = buf.WriteString(", ")
 			}
 			if err := writeElement(rv.Index(i), buf, state); err != nil {
 				return err
 			}
 		}
-		buf.WriteString("]")
+		_, _ = buf.WriteString("]")
 	case reflect.Array:
 		if err := state.budget.chargeArray(lexer.Position{}, rv.Len(), PhaseEncoding); err != nil {
 			return err
 		}
-		buf.WriteString("[")
+		_, _ = buf.WriteString("[")
 		for i := 0; i < rv.Len(); i++ {
 			if i > 0 {
-				buf.WriteString(", ")
+				_, _ = buf.WriteString(", ")
 			}
 			if err := writeElement(rv.Index(i), buf, state); err != nil {
 				return err
 			}
 		}
-		buf.WriteString("]")
+		_, _ = buf.WriteString("]")
 	case reflect.Struct:
 		return writeInlineStruct(rv, buf, "", state)
 	case reflect.Map:
@@ -1478,20 +1473,20 @@ func writeElement(rv reflect.Value, buf *outputBuffer, state *marshalState) erro
 }
 
 func writeStructConst(name string, rv reflect.Value, buf *outputBuffer, indent string, state *marshalState) error {
-	fmt.Fprintf(buf, "const %s = {\n", name)
+	_, _ = fmt.Fprintf(buf, "const %s = {\n", name)
 	if err := writeStructFields(rv, buf, indent+"    ", state); err != nil {
 		return err
 	}
-	buf.WriteString(indent + "};\n")
+	_, _ = buf.WriteString(indent + "};\n")
 	return nil
 }
 
 func writeInlineStruct(rv reflect.Value, buf *outputBuffer, indent string, state *marshalState) error {
-	buf.WriteString("{\n")
+	_, _ = buf.WriteString("{\n")
 	if err := writeStructFields(rv, buf, indent+"    ", state); err != nil {
 		return err
 	}
-	buf.WriteString(indent + "}")
+	_, _ = buf.WriteString(indent + "}")
 	return nil
 }
 
@@ -1527,7 +1522,7 @@ func writeStructFields(rv reflect.Value, buf *outputBuffer, indent string, state
 			continue
 		}
 		if !first {
-			buf.WriteString(",\n")
+			_, _ = buf.WriteString(",\n")
 		}
 		first = false
 
@@ -1542,13 +1537,13 @@ func writeStructFields(rv reflect.Value, buf *outputBuffer, indent string, state
 			return &DiagnosticError{msg: "cannot encode invalid UTF-8 object key", code: CodeEncoding, phase: PhaseEncoding, severity: SeverityError}
 		}
 		seen[fName] = struct{}{}
-		buf.WriteString(indent + formatObjectKey(fName) + ": ")
+		_, _ = buf.WriteString(indent + formatObjectKey(fName) + ": ")
 		if err := writeElement(rv.Field(i), buf, state); err != nil {
 			return err
 		}
 	}
 	if !first {
-		buf.WriteString("\n")
+		_, _ = buf.WriteString("\n")
 	}
 	return nil
 }
@@ -1558,7 +1553,7 @@ func writeMapConst(name string, rv reflect.Value, buf *outputBuffer, indent stri
 		return fmt.Errorf("tlps: map keys must be strings")
 	}
 	if rv.IsNil() {
-		fmt.Fprintf(buf, "const %s = null;\n", name)
+		_, _ = fmt.Fprintf(buf, "const %s = null;\n", name)
 		return nil
 	}
 	if err := preflightReflectMapKeys(rv, state, false); err != nil {
@@ -1572,11 +1567,11 @@ func writeMapConst(name string, rv reflect.Value, buf *outputBuffer, indent stri
 		return marshalCycleDiagnostic()
 	}
 	defer leave()
-	fmt.Fprintf(buf, "const %s = {\n", name)
+	_, _ = fmt.Fprintf(buf, "const %s = {\n", name)
 	if err := writeMapFields(rv, buf, indent+"    ", state); err != nil {
 		return err
 	}
-	buf.WriteString(indent + "};\n")
+	_, _ = buf.WriteString(indent + "};\n")
 	return nil
 }
 
@@ -1615,7 +1610,7 @@ func writeInlineMap(rv reflect.Value, buf *outputBuffer, indent string, state *m
 		return fmt.Errorf("tlps: map keys must be strings")
 	}
 	if rv.IsNil() {
-		buf.WriteString("null")
+		_, _ = buf.WriteString("null")
 		return nil
 	}
 	if err := preflightReflectMapKeys(rv, state, false); err != nil {
@@ -1629,11 +1624,11 @@ func writeInlineMap(rv reflect.Value, buf *outputBuffer, indent string, state *m
 		return marshalCycleDiagnostic()
 	}
 	defer leave()
-	buf.WriteString("{\n")
+	_, _ = buf.WriteString("{\n")
 	if err := writeMapFields(rv, buf, indent+"    ", state); err != nil {
 		return err
 	}
-	buf.WriteString(indent + "}")
+	_, _ = buf.WriteString(indent + "}")
 	return nil
 }
 
@@ -1651,16 +1646,16 @@ func writeMapFields(rv reflect.Value, buf *outputBuffer, indent string, state *m
 	first := true
 	for _, key := range keys {
 		if !first {
-			buf.WriteString(",\n")
+			_, _ = buf.WriteString(",\n")
 		}
 		first = false
-		buf.WriteString(indent + formatObjectKey(key.String()) + ": ")
+		_, _ = buf.WriteString(indent + formatObjectKey(key.String()) + ": ")
 		if err := writeElement(rv.MapIndex(key), buf, state); err != nil {
 			return err
 		}
 	}
 	if !first {
-		buf.WriteString("\n")
+		_, _ = buf.WriteString("\n")
 	}
 	return nil
 }

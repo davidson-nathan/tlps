@@ -6,14 +6,14 @@ import {
   TlpsDefinitionProvider,
   TlpsReferenceProvider,
   TlpsRenameProvider,
-} from "../navigation";
+} from "../src/navigation";
 
 const source = [
   "struct User { name: string }",
   "type Alias = User",
   "const user = User{name = \"Ada\"}",
   "const copy = user",
-  "default User",
+  "default user",
 ].join("\n");
 
 async function documentFor(text = source): Promise<vscode.TextDocument> {
@@ -43,13 +43,13 @@ test("definitions and references follow syntax identifier sites", async () => {
     userPosition,
     { includeDeclaration: false },
   );
-  assert.deepEqual(references.map((location) => document.getText(location.range)), ["User", "User", "User"]);
+  assert.deepEqual(references.map((location) => document.getText(location.range)), ["User", "User"]);
   const included = referenceProvider.provideReferences(
     document,
     userPosition,
     { includeDeclaration: true },
   );
-  assert.equal(included.length, 4);
+  assert.equal(included.length, 3);
   assert.deepEqual(
     definitionProvider.provideDefinition(document, positionOf(document, "string")),
     [],
@@ -67,7 +67,7 @@ test("rename edits definitions and syntax references while refusing invalid name
   });
   const edits = provider.provideRenameEdits(document, position, "Account");
   assert.ok(edits);
-  assert.equal(edits.get(document.uri).length, 4);
+  assert.equal(edits.get(document.uri).length, 3);
   for (const invalid of ["", "has space", "9User", "user-name", "struct", "true"]) {
     assert.equal(provider.provideRenameEdits(document, position, invalid), undefined, invalid);
   }
@@ -83,6 +83,8 @@ test("rename edits definitions and syntax references while refusing invalid name
     undefined,
     "type renames cannot collide with declarations in the same namespace",
   );
+  const valueCollision = await documentFor(`${source}\nconst Account = 1`);
+  assert.equal(provider.provideRenameEdits(valueCollision, positionOf(valueCollision, "User"), "Account"), undefined);
   assert.ok(provider.prepareRename(document, positionOf(document, "name")));
   assert.equal(provider.prepareRename(document, positionOf(document, "\"Ada\"")), undefined);
 });

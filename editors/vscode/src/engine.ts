@@ -5,6 +5,9 @@ export interface EngineDiagnostic {
   code?: string | number;
   message: string;
   severity?: number;
+  phase?: number | string;
+  path?: string;
+  origin?: string;
   offset?: number | bigint;
   endOffset?: number | bigint;
   related?: Array<{
@@ -21,6 +24,7 @@ export interface EngineSnapshot {
   diagnostics: EngineDiagnostic[];
   schema?: Record<string, unknown>;
   schemaOrigin?: "document" | "slice";
+  canonical?: string;
 }
 
 export interface EngineStatus {
@@ -45,6 +49,7 @@ interface Request {
   text: string;
   schemaSlice: string;
   version: number;
+  canonical?: boolean;
   resolve: (snapshot: EngineSnapshot | undefined) => void;
   timedOut?: boolean;
 }
@@ -72,6 +77,7 @@ export class EngineSession {
   private worker?: WorkerLike;
   private statusValue: EngineStatus = { state: "starting", message: "Starting TLPS engine" };
   private pending?: Request;
+  private readonly priority: Request[] = [];
   private active?: Request;
   private nextId = 1;
   private watchdog?: ReturnType<typeof setTimeout>;
@@ -103,12 +109,16 @@ export class EngineSession {
     return { dispose: () => this.listeners.delete(listener) };
   }
 
-  analyze(text: string, schemaSlice = "", version = 0): Promise<EngineSnapshot | undefined> {
+  analyze(text: string, schemaSlice = "", version = 0, canonical = false, priorityRequest = false): Promise<EngineSnapshot | undefined> {
     if (this.disposed || this.statusValue.state !== "ready") return Promise.resolve(undefined);
     if (Buffer.byteLength(text, "utf8") > this.maxDocumentBytes) return Promise.resolve(undefined);
     return new Promise((resolveRequest) => {
-      if (this.pending) this.pending.resolve(undefined);
-      this.pending = { id: this.nextId++, text, schemaSlice, version, resolve: resolveRequest };
+      const request = { id: this.nextId++, text, schemaSlice, version, canonical, resolve: resolveRequest };
+      if (canonical || priorityRequest) this.priority.push(request);
+      else {
+        if (this.pending) this.pending.resolve(undefined);
+        this.pending = request;
+      }
       this.dispatch();
     });
   }
@@ -124,6 +134,7 @@ export class EngineSession {
     if (this.watchdog) this.timing.clearTimeout(this.watchdog);
     this.pending?.resolve(undefined);
     this.pending = undefined;
+    for (const request of this.priority.splice(0)) request.resolve(undefined);
     this.listeners.clear();
     if (!this.active) void this.worker?.terminate();
   }
@@ -189,6 +200,7 @@ export class EngineSession {
     if (message?.type === "unavailable") {
       this.pending?.resolve(undefined);
       this.pending = undefined;
+      for (const request of this.priority.splice(0)) request.resolve(undefined);
       this.setStatus({ state: "unavailable", message: String(message.message ?? "Engine unavailable") });
       return;
     }
@@ -211,15 +223,17 @@ export class EngineSession {
   }
 
   private dispatch(): void {
-    if (!this.pending || this.active || this.statusValue.state !== "ready" || !this.worker) return;
-    const request = this.pending;
-    this.pending = undefined;
+    if (this.active || this.statusValue.state !== "ready" || !this.worker) return;
+    const request = this.priority.shift() ?? this.pending;
+    if (!request) return;
+    if (request === this.pending) this.pending = undefined;
     this.active = request;
     this.worker.postMessage({
       type: "analyze",
       id: request.id,
       text: request.text,
       schemaSlice: request.schemaSlice,
+      canonical: request.canonical,
     });
     this.watchdog = this.timing.setTimeout(() => {
       if (this.active?.id !== request.id) return;
@@ -242,6 +256,7 @@ export class EngineSession {
     this.active = undefined;
     this.pending?.resolve(undefined);
     this.pending = undefined;
+    for (const request of this.priority.splice(0)) request.resolve(undefined);
     this.setStatus({ state: "unavailable", message: error.message });
   }
 

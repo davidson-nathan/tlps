@@ -1,8 +1,8 @@
 {
   "name": "tlps",
   "displayName": "TLPS",
-  "description": "Language support for Typed Language for Portable Schemas",
-  "version": "0.1.0",
+  "description": "Edit, validate, explore, and query Typed Language for Portable Schemas (TLPS) files in Visual Studio Code.",
+  "version": "0.3.0",
   "publisher": "nathansan",
   "license": "Apache-2.0",
   "repository": {
@@ -11,7 +11,9 @@
     "directory": "editors/vscode"
   },
   "homepage": "https://github.com/davidson-nathan/tlps#readme",
-  "bugs": { "url": "https://github.com/davidson-nathan/tlps/issues" },
+  "bugs": {
+    "url": "https://github.com/davidson-nathan/tlps/issues"
+  },
   "type": "commonjs",
   "icon": "icons/tlps-language.png",
   "engines": {
@@ -27,10 +29,19 @@
   },
   "main": "./out/extension.js",
   "activationEvents": [
-    "onLanguage:tlps"
+    "onLanguage:tlps",
+    "onWorkspaceSymbol"
   ],
   "categories": [
     "Programming Languages"
+  ],
+  "keywords": [
+    "tlps",
+    "schema",
+    "configuration",
+    "validation",
+    "formatter",
+    "json"
   ],
   "contributes": {
     "languages": [
@@ -54,12 +65,24 @@
       {
         "language": "tlps",
         "scopes": {
-          "variable": "variable",
-          "property": "property",
-          "struct": "entity.name.type.struct",
-          "type": "entity.name.type",
-          "enum": "entity.name.type.enum",
-          "enumMember": "constant.other.enum"
+          "variable": [
+            "variable"
+          ],
+          "property": [
+            "property"
+          ],
+          "struct": [
+            "entity.name.type.struct"
+          ],
+          "type": [
+            "entity.name.type"
+          ],
+          "enum": [
+            "entity.name.type.enum"
+          ],
+          "enumMember": [
+            "constant.other.enum"
+          ]
         }
       }
     ],
@@ -77,6 +100,78 @@
       }
     ],
     "commands": [
+      {
+        "command": "tlps.cliHelp",
+        "title": "TLPS: Show CLI Help"
+      },
+      {
+        "command": "tlps.copyJson",
+        "title": "TLPS: Copy JSON"
+      },
+      {
+        "command": "tlps.schemaExpand",
+        "title": "TLPS: Expand Schema Explorer"
+      },
+      {
+        "command": "tlps.setDefault",
+        "title": "TLPS: Set Default Value"
+      },
+      {
+        "command": "tlps.query",
+        "title": "TLPS: Open Query Playground"
+      },
+      {
+        "command": "tlps.previewJson",
+        "title": "TLPS: Preview JSON"
+      },
+      {
+        "command": "tlps.exportJson",
+        "title": "TLPS: Export JSON"
+      },
+      {
+        "command": "tlps.previewNamed",
+        "title": "TLPS: Preview Named Value"
+      },
+      {
+        "command": "tlps.previewDefault",
+        "title": "TLPS: Preview Default Value"
+      },
+      {
+        "command": "tlps.canonicalPreview",
+        "title": "TLPS: Preview Canonical Document"
+      },
+      {
+        "command": "tlps.formatCanonical",
+        "title": "TLPS: Format Canonical"
+      },
+      {
+        "command": "tlps.inspect",
+        "title": "TLPS: Inspect Document"
+      },
+      {
+        "command": "tlps.schemaSearch",
+        "title": "TLPS: Search Schema"
+      },
+      {
+        "command": "tlps.schemaFilter",
+        "title": "TLPS: Filter Schema Explorer"
+      },
+      {
+        "command": "tlps.engineInfo",
+        "title": "TLPS: Show Engine and CLI Information"
+      },
+      {
+        "command": "tlps.compare",
+        "title": "TLPS: Compare Documents"
+      },
+      {
+        "command": "tlps.merge",
+        "title": "TLPS: Merge Documents"
+      },
+      {
+        "command": "tlps.editValue",
+        "title": "TLPS: Edit Value"
+      },
       {
         "command": "tlps.validate",
         "title": "TLPS: Validate Document"
@@ -117,6 +212,23 @@
       ]
     },
     "menus": {
+      "view/title": [
+        {
+          "command": "tlps.schemaSearch",
+          "when": "view == tlps.schemaExplorer",
+          "group": "navigation"
+        },
+        {
+          "command": "tlps.schemaFilter",
+          "when": "view == tlps.schemaExplorer",
+          "group": "navigation"
+        },
+        {
+          "command": "tlps.schemaExpand",
+          "when": "view == tlps.schemaExplorer",
+          "group": "navigation"
+        }
+      ],
       "editor/title": [
         {
           "command": "tlps.validate",
@@ -140,6 +252,28 @@
     "configuration": {
       "title": "TLPS",
       "properties": {
+        "tlps.cli.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Absolute path to the TLPS CLI. Leave empty to discover it on PATH."
+        },
+        "tlps.cli.timeoutMs": {
+          "type": "number",
+          "default": 10000,
+          "minimum": 1000,
+          "maximum": 120000,
+          "scope": "machine",
+          "description": "Maximum time in milliseconds for a CLI operation."
+        },
+        "tlps.cli.maxOutputBytes": {
+          "type": "number",
+          "default": 8388608,
+          "minimum": 1024,
+          "maximum": 67108864,
+          "scope": "machine",
+          "description": "Maximum combined CLI output and error size in bytes."
+        },
         "tlps.engine.maxDocumentBytes": {
           "type": "number",
           "default": 131072,
@@ -150,7 +284,7 @@
     },
     "configurationDefaults": {
       "[tlps]": {
-        "editor.wordBasedSuggestions": false,
+        "editor.wordBasedSuggestions": "off",
         "editor.defaultFormatter": "nathansan.tlps",
         "editor.semanticHighlighting.enabled": true
       }
@@ -158,16 +292,22 @@
   },
   "scripts": {
     "compile": "tsc -p .",
-    "test:host": "node out/test/run-host.js",
-    "watch": "tsc -watch -p ."
+    "test:host": "npm run compile && npm run test:compile && node out-test/test/run-host.js",
+    "watch": "tsc -watch -p .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:compile": "tsc -p tsconfig.test.json",
+    "test": "npm run compile && npm run test:compile && node --test out-test/test/*.test.js",
+    "package": "npm run compile && node package.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "@types/vscode": "^1.150.0",
-    "@vscode/vsce": "3.9.2",
+    "@vscode/vsce": "4.1.1",
     "typescript": "^5.9.3"
   },
   "overrides": {
-    "minimatch": "^9.0.5"
+    "@vscode/vsce": {
+      "minimatch": "^11.0.27"
+    }
   }
 }

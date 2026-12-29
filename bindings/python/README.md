@@ -8,7 +8,7 @@ make build-c-shared
 python3 -m pip install -e bindings/python
 ```
 
-The binding locates the shared library in `c/build-shared/` in the checkout.
+The binding locates the shared library in `build/c-shared/` in the checkout.
 
 ## Parsing
 

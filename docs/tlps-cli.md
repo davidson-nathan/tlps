@@ -7,10 +7,10 @@ Build the command from the repository root:
 
 ```sh
 make build-cli
-tmp/bin/tlps --version
+bin/tlps --version
 ```
 
-Add `tmp/bin` to your PATH to run the examples below as written.
+Add `bin` to your PATH to run the examples below as written.
 
 The [TLPS Language Specification](tlps-language-specification.md) defines the
 document grammar and semantics. The query language is described below.

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { lex, reconstruct } from "../lexer";
+import { lex, reconstruct } from "../src/lexer";
 
 test("lexer preserves all source text, including trivia and rejected characters", () => {
   const source = '\uFEFFconst name = "é😀\\u0041"; // note\r\n/* block */ @\0';

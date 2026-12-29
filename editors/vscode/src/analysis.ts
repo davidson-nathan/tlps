@@ -88,7 +88,7 @@ export class DocumentAnalysis {
         item.severity === 2 ? vscode.DiagnosticSeverity.Information :
           item.severity === 1 ? vscode.DiagnosticSeverity.Warning : vscode.DiagnosticSeverity.Error,
       );
-      diagnostic.source = "tlps";
+      diagnostic.source = `tlps/${item.category.toLowerCase()}`;
       diagnostic.code = item.code;
       diagnostic.relatedInformation = item.related.length > 0 ? item.related.map((related) =>
         new vscode.DiagnosticRelatedInformation(

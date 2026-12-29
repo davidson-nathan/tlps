@@ -240,15 +240,16 @@ func (p *parser) primary() (node, error) {
 				if err := p.addPathStep(x); err != nil {
 					return nil, err
 				}
-				if x.kind == "string" {
+				switch x.kind {
+				case "string":
 					path.steps = append(path.steps, pathStep{key: x.text})
-				} else if x.kind == "number" {
+				case "number":
 					i, err := strconv.Atoi(x.text)
 					if err != nil || i < 0 {
 						return nil, p.fail(x, "array index must be a non-negative integer")
 					}
 					path.steps = append(path.steps, pathStep{index: i, byIndex: true})
-				} else {
+				default:
 					return nil, p.fail(x, "expected string or integer path key")
 				}
 				if !p.accept("]") {
@@ -346,7 +347,8 @@ func (p *parser) primary() (node, error) {
 			for {
 				key := p.take()
 				m := member{key: key.text}
-				if key.kind == "ident" {
+				switch key.kind {
+				case "ident":
 					if p.accept(":") {
 						var err error
 						m.expr, err = p.pipe()
@@ -356,7 +358,7 @@ func (p *parser) primary() (node, error) {
 					} else {
 						m.shorthand = true
 					}
-				} else if key.kind == "string" {
+				case "string":
 					if !p.accept(":") {
 						return nil, p.fail(p.peek(), "expected :")
 					}
@@ -365,7 +367,7 @@ func (p *parser) primary() (node, error) {
 					if e != nil {
 						return nil, e
 					}
-				} else {
+				default:
 					return nil, p.fail(key, "expected object key")
 				}
 				members = append(members, m)

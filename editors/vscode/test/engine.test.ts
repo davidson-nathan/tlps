@@ -1,7 +1,7 @@
 import * as assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { test } from "node:test";
-import { EngineSession, syntaxSizeAllowed, type EngineTiming } from "../engine";
+import { EngineSession, syntaxSizeAllowed, type EngineTiming } from "../src/engine";
 
 class FakeWorker extends EventEmitter {
   readonly messages: any[] = [];
@@ -139,5 +139,22 @@ test("failed worker self-check reports an unavailable state", () => {
   current.send({ type: "unavailable", message: "Engine self-check failed" });
   assert.equal(session.status.state, "unavailable");
   assert.match(session.status.message, /self-check failed/);
+  session.dispose();
+});
+
+test("canonical requests survive newer background analysis", async () => {
+  const { session, workers } = makeSession();
+  const active = session.analyze("a");
+  const canonical = session.analyze("b", "", 0, true);
+  const background = session.analyze("c");
+  workers[0].send({ type: "result", id: workers[0].messages[0].id, snapshot: { declarations: [], diagnostics: [] } });
+  await active;
+  assert.equal(workers[0].messages[1].text, "b");
+  assert.equal(workers[0].messages[1].canonical, true);
+  workers[0].send({ type: "result", id: workers[0].messages[1].id, snapshot: { declarations: [], diagnostics: [], canonical: "b" } });
+  assert.equal((await canonical)?.canonical, "b");
+  assert.equal(workers[0].messages[2].text, "c");
+  workers[0].send({ type: "result", id: workers[0].messages[2].id, snapshot: { declarations: [], diagnostics: [] } });
+  await background;
   session.dispose();
 });

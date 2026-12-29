@@ -2,8 +2,9 @@ import dataclasses
 import types
 import typing
 from enum import Enum
+
 from .numbers import Number
-from .value import ABSENT, Value
+from .value import Value
 
 _UNION_TYPES = (typing.Union,) + ((types.UnionType,) if hasattr(types, "UnionType") else ())
 
@@ -34,13 +35,13 @@ def decode(value, target_type):
             except (TypeError, ValueError, OverflowError) as exc:
                 failures.append(exc)
         raise TypeError("value does not match any union branch") from (failures[-1] if failures else None)
-    if origin in (list, typing.List):
+    if origin is list:
         return [decode(item, args[0] if args else typing.Any) for item in raw]
-    if origin in (tuple, typing.Tuple):
+    if origin is tuple:
         if len(args) == 2 and args[1] is Ellipsis:
             return tuple(decode(x, args[0]) for x in raw)
         return tuple(decode(x, args[i]) for i, x in enumerate(raw))
-    if origin in (dict, typing.Dict):
+    if origin is dict:
         return {decode(k, args[0] if args else str): decode(v, args[1] if len(args) > 1 else typing.Any)
                 for k, v in raw.items()}
     if isinstance(target_type, type) and issubclass(target_type, Enum):

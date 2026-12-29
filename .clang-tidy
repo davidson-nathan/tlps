@@ -1,0 +1,4 @@
+# Annex K's *_s functions are optional and unavailable on supported platforms.
+# This checker also flags bounded standard-library calls without examining bounds.
+# Keep the remaining Clang analyzer checks enabled.
+Checks: 'clang-analyzer-*,-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling'

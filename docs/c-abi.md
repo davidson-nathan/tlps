@@ -42,7 +42,7 @@ make build-c-shared
 ```
 
 This writes the platform shared library (for example
-`c/build-shared/libtlps_c.so` on Linux) with library version `1.0` and SONAME
+`build/c-shared/libtlps_c.so` on Linux) with library version `1.0` and SONAME
 `1` (`VERSION 1.0`, `SOVERSION 1`). Installation places the library under `lib/`, the public headers under
 `include/tlps/`, and documentation under `share/doc/tlps-c`.
 

@@ -26,6 +26,7 @@ pub fn limits() -> Limits {
 }
 
 #[allow(dead_code)]
-pub fn parse(bytes: &[u8]) -> Result<tlps::Document, tlps::Error> {
+pub fn parse(bytes: &[u8]) -> Result<tlps::Document, Box<tlps::Error>> {
     tlps::Document::parse_bytes_with_options(bytes, tlps::ParseOptions { limits: limits() })
+        .map_err(Box::new)
 }

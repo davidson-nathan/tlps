@@ -2,7 +2,6 @@ package tlps
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"reflect"
 	"sort"
@@ -51,15 +50,10 @@ type traversalBudget struct {
 	depth           int
 	limit           int
 	maxDepth        int
-	validationWork  int
-	unionWork       int
-	referenceWork   int
 	conversionNodes int
 	arrayEntries    int
 	mapEntries      int
 	structFields    int
-	enumMembers     int
-	unionBranches   int
 	limits          Limits
 }
 
@@ -91,30 +85,6 @@ func (b *traversalBudget) enter(pos lexer.Position, phase string) error {
 }
 
 func (b *traversalBudget) leave() { b.depth-- }
-
-func (b *traversalBudget) chargeValidation(pos lexer.Position) error {
-	b.validationWork++
-	if b.validationWork > b.limits.MaxValidationWork {
-		return &traversalError{pos: pos, msg: "validation work limit exceeded", code: CodeValidationLimit, phase: PhaseValidation}
-	}
-	return nil
-}
-
-func (b *traversalBudget) chargeUnion(pos lexer.Position) error {
-	b.unionWork++
-	if b.unionWork > b.limits.MaxUnionWork {
-		return &traversalError{pos: pos, msg: "union work limit exceeded", code: CodeUnionLimit, phase: PhaseValidation}
-	}
-	return nil
-}
-
-func (b *traversalBudget) chargeReference(pos lexer.Position) error {
-	b.referenceWork++
-	if b.referenceWork > b.limits.MaxConstReferenceWork {
-		return &traversalError{pos: pos, msg: "constant reference work limit exceeded", code: CodeReferenceLimit, phase: PhaseResolution}
-	}
-	return nil
-}
 
 func (b *traversalBudget) chargeConversion(pos lexer.Position) error {
 	if b.conversionNodes >= b.limits.MaxConversionNodes {
@@ -301,12 +271,6 @@ func newDocumentDecoder(input string, limits Limits) *documentDecoder {
 	return d
 }
 
-func (d *documentDecoder) newDecodeError(pos lexer.Position, format string, args ...any) *decodeError {
-	message := fmt.Sprintf(format, args...)
-	code, phase := inferDiagnosticMetadata(nil, message)
-	return d.newDecodeErrorAt(pos, pointSpan(pos), code, phase, nil, message)
-}
-
 func (d *documentDecoder) newDecodeErrorAt(pos lexer.Position, span SourceSpan, code DiagnosticCode, phase DiagnosticPhase, cause error, message string) *decodeError {
 	return &decodeError{
 		pos:      pos,
@@ -320,12 +284,6 @@ func (d *documentDecoder) newDecodeErrorAt(pos lexer.Position, span SourceSpan, 
 		origin:   "decoder",
 		severity: SeverityError,
 	}
-}
-
-func (d *documentDecoder) newTaggedError(pos lexer.Position, cause error, format string, args ...any) *decodeError {
-	message := fmt.Sprintf(format, args...)
-	code, phase := inferDiagnosticMetadata(cause, message)
-	return d.newDecodeErrorAt(pos, pointSpan(pos), code, phase, cause, message)
 }
 
 func (d *documentDecoder) newTaggedErrorAt(pos lexer.Position, span SourceSpan, cause error, code DiagnosticCode, phase DiagnosticPhase, format string, args ...any) *decodeError {
@@ -788,13 +746,6 @@ func isGenericInterfaceType(typ reflect.Type) bool {
 	return typ.Kind() == reflect.Interface && typ.NumMethod() == 0
 }
 
-func (d *documentDecoder) newConversionError(err error) error {
-	if err == nil {
-		return nil
-	}
-	return d.newDecodeErrorAt(lexer.Position{}, SourceSpan{}, CodeTypeMismatch, PhaseConversion, ErrTypeMismatch, err.Error())
-}
-
 // decodeErrors remains root-only diagnostic aggregation for conversion errors
 // that need deterministic ordering and matching causes.
 type decodeErrors []decodeError
@@ -873,26 +824,4 @@ func (e decodeErrors) Unwrap() []error {
 		result[i] = &ordered[i]
 	}
 	return result
-}
-
-func (d *documentDecoder) allErrors(errs []decodeError) error {
-	if len(errs) == 0 {
-		return d.newDecodeErrorAt(lexer.Position{}, SourceSpan{}, CodeTypeMismatch, PhaseConversion, ErrTypeMismatch, "unknown conversion error")
-	}
-	ordered := decodeErrors(errs).ordered()
-	if len(ordered) == 1 {
-		return &ordered[0]
-	}
-	return decodeErrors(ordered)
-}
-
-func (d *documentDecoder) conversionErrors(err error) error {
-	if err == nil {
-		return nil
-	}
-	var diagnostic *decodeError
-	if errors.As(err, &diagnostic) {
-		return err
-	}
-	return d.newConversionError(err)
 }

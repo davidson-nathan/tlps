@@ -76,7 +76,7 @@ test("prebuild staging succeeds on consecutive builds", () => {
   for (let run = 0; run < 2; run++) {
     const result = spawnSync(process.execPath, [script], { cwd: packageDir, encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr);
-    assert.deepEqual(readdirSync(new URL(`../prebuilds/${target}`, import.meta.url)).sort(),
+    assert.deepEqual(readdirSync(new URL(`../../../build/bindings/javascript/prebuilds/${target}`, import.meta.url)).sort(),
       [library, "tlps_napi.node"].sort());
   }
 });

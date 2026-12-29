@@ -106,13 +106,6 @@ func saturatedAddInt64(left, right int64) int64 {
 	return left + right
 }
 
-func (r *resolver) ensureValueNodes(pos lexer.Span, path string, count int) error {
-	if count > r.limits.MaxValueNodes-r.valueCount {
-		return r.problem(DiagLimit, PhaseResolution, pos, path, "value node limit exceeded")
-	}
-	return nil
-}
-
 func (r *resolver) cloneValueBudgeted(value *Value, span lexer.Span, path string) (*Value, error) {
 	return r.cloneValueBudgetedAtDepth(value, span, path, 0)
 }

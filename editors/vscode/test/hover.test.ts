@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import "./vscode-mock";
-import { hoverData } from "../hover";
-import type { SchemaSnapshot } from "../schema";
-import { parse } from "../syntax";
+import { hoverData } from "../src/hover";
+import type { SchemaSnapshot } from "../src/schema";
+import { parse } from "../src/syntax";
 
 const schema: SchemaSnapshot = {
   types: [

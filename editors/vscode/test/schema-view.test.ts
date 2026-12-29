@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import "./vscode-mock";
 import * as vscode from "vscode";
-import type { DocumentAnalysis } from "../analysis";
-import { SchemaViewProvider } from "../schema-view";
+import type { DocumentAnalysis } from "../src/analysis";
+import { SchemaViewProvider } from "../src/schema-view";
 
 test("schema explorer exposes schema types and their fields for the active TLPS editor", async () => {
   const document = await vscode.workspace.openTextDocument({

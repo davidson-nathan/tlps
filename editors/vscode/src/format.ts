@@ -5,7 +5,7 @@ import { syntaxSizeAllowed } from "./engine";
 
 const wordKinds = new Set(["IDENT", "STRING", "NUMBER", "BOOLEAN", "NULL", "CONST", "STRUCT", "TYPE", "ENUM", "DEFAULT"]);
 
-export function format(source: string, indentSize = 2): string {
+export function format(source: string, indentSize = 2, insertSpaces = true): string {
   if (!syntaxSizeAllowed(source)) return source;
   const tree = parse(source);
   if (tree.root.error) return source;
@@ -16,15 +16,15 @@ export function format(source: string, indentSize = 2): string {
 
   const tokens = tree.tokens.filter((token) => token.kind !== "EOF" && token.kind !== "WHITESPACE");
   if (tokens.length === 0) return source;
-  const formatter = new TokenFormatter(tokens, boundaries, indentSize);
+  const formatter = new TokenFormatter(tokens, boundaries, indentSize, insertSpaces);
   return formatter.render();
 }
 
 export class TlpsDocumentFormattingProvider implements vscode.DocumentFormattingEditProvider {
-  provideDocumentFormattingEdits(document: vscode.TextDocument): vscode.TextEdit[] {
+  provideDocumentFormattingEdits(document: vscode.TextDocument, options?: vscode.FormattingOptions): vscode.TextEdit[] {
     const original = document.getText();
     if (!syntaxSizeAllowed(original)) return [];
-    const formatted = format(original);
+    const formatted = format(original, Math.max(1, Math.min(16, options?.tabSize ?? 2)), options?.insertSpaces ?? true);
     if (formatted === original) return [];
 
     let prefix = 0;
@@ -56,6 +56,7 @@ class TokenFormatter {
     private readonly tokens: Token[],
     private readonly boundaries: Map<number, number>,
     private readonly indentSize: number,
+    private readonly insertSpaces: boolean,
   ) {}
 
   render(): string {
@@ -146,7 +147,7 @@ class TokenFormatter {
 
   private write(text: string): void {
     if (this.output.length === 0 || this.output.endsWith("\n")) {
-      this.output += " ".repeat(this.depth * this.indentSize);
+      this.output += this.insertSpaces ? " ".repeat(this.depth * this.indentSize) : "\t".repeat(this.depth);
     }
     this.output += text;
   }

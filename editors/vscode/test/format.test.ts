@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import "./vscode-mock";
-import { format } from "../format";
-import { lex } from "../lexer";
+import { format } from "../src/format";
+import { lex } from "../src/lexer";
 
 test("formatter applies stable declaration and collection layout", () => {
   const source = "struct Point{x:i32 y=2;}const point=Point{x=1,y=2};";

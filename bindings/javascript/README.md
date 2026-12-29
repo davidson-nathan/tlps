@@ -1,18 +1,6 @@
-# JavaScript and TypeScript package
+# TLPS for JavaScript and TypeScript
 
-`@nathansan/tlps` 0.1.0 is the single package for JavaScript and TypeScript.
-Import `@nathansan/tlps` from JavaScript or TypeScript. The package includes
-ESM runtime code, TypeScript declarations, and typed codecs.
-
-It requires Node.js 24 or newer with Node-API support. Prebuilt native addons
-are packaged for `linux-x64-gnu`, `linux-arm64-gnu`, `darwin-arm64`, `darwin-x64`, and
-`win32-x64`; musl Linux is unsupported.
-The language contract is TLPS `v0.4.0-target`; the public baseline is TLPS
-`v0.3.0`.
-
-[Source repository](https://github.com/davidson-nathan/tlps) ·
-[Report an issue](https://github.com/davidson-nathan/tlps/issues) ·
-[Releases](https://github.com/davidson-nathan/tlps/releases)
+Parse and validate [TLPS](https://github.com/davidson-nathan/tlps) configuration and structured data in Node.js. The package includes TypeScript types, typed codecs, and prebuilt native bindings.
 
 ## Installation
 
@@ -20,50 +8,64 @@ The language contract is TLPS `v0.4.0-target`; the public baseline is TLPS
 npm install @nathansan/tlps
 ```
 
-See [the TypeScript example](examples/basic.ts) for a complete package consumer.
+Requires Node.js 24 or newer. Supported platforms are Linux (glibc, x64 and arm64), macOS (x64 and arm64), and Windows (x64). Alpine Linux and other musl systems are unsupported.
 
-## Parsing and canonical output
+## Quick start
 
 ```js
-import { canonical, parse } from "@nathansan/tlps";
+import { parse } from "@nathansan/tlps";
 
-using document = parse("const service = {port: 8080}");
-console.log(canonical(document));
-console.log(document.root.toJS());
+const document = parse('const host = "localhost"; const port = 8080;');
+try {
+  console.log(document.root.toJS());
+} finally {
+  document.close();
+}
 ```
 
-`parse` accepts TLPS source text and may receive a `limits` object. Limit values
-are non-negative safe JavaScript integers or `BigInt` values. A failed parse
-throws a `DiagnosticError` with structured diagnostic records.
+Use `document.value("port")` to access a declaration by name. For canonical TLPS output, call `document.canonical()`.
 
-`parseStream` accepts a synchronous or asynchronous iterable of strings or
-`Uint8Array` chunks. It validates byte chunks as UTF-8 and returns a document
-after the iterable ends.
+## TypeScript validation
 
-`canonical` encodes a parsed document through the C ABI. Its options are
-`includeSchema`, `includeDefault`, and `maxOutputBytes`.
-
-## Lifetime
-
-Documents own their native parsing context. Call `close()` for deterministic
-release, or use JavaScript's explicit resource management with `using`.
-Operations on a closed document throw `ClosedHandleError`.
-
-Root values are immutable snapshots of document data. TLPS number lexemes are
-represented by `TlpsNumber`; conversion to a JavaScript number is explicit
-through `toSafeNumber()`, `toFloat32()`, or `toFloat64()`.
-
-## Typed codecs
-
-The package entry point also exports codecs and guards:
+Use codecs to decode values into a typed object:
 
 ```ts
 import { decodeTyped, t } from "@nathansan/tlps";
 
-const settings = t.struct({ port: t.uint16 });
-const value = decodeTyped("const port = 8080;", settings);
-console.log(value.port);
+const config = decodeTyped(
+  'const host = "localhost"; const port = 8080;',
+  t.struct({ host: t.string, port: t.uint16 }),
+);
+
+console.log(config.host, config.port); // localhost 8080n
 ```
 
-The `t` namespace includes scalar, numeric, array, map, tuple, optional, enum,
-struct, and union codecs.
+Integer codecs return `bigint` to preserve precision. Codecs also support arrays, maps, tuples, optional values, enums, and unions.
+
+## Errors and resource management
+
+Invalid TLPS source throws a `DiagnosticError` with structured diagnostics:
+
+```js
+import { DiagnosticError, parse } from "@nathansan/tlps";
+
+try {
+  const document = parse("const =");
+  document.close();
+} catch (error) {
+  if (!(error instanceof DiagnosticError)) throw error;
+  for (const diagnostic of error.diagnostics) {
+    console.error(diagnostic.line, diagnostic.column, diagnostic.message);
+  }
+}
+```
+
+Close documents when finished, or use `using` for automatic cleanup. Accessing a closed document throws `ClosedHandleError`.
+
+For precise numeric conversion, use `value.scalar` when it is a `TlpsNumber`, then call `toBigInt()`, `toSafeNumber()`, `toFloat32()`, or `toFloat64()`. To parse an iterable of string or UTF-8 byte chunks, use `await parseStream(chunks)` and close the returned document.
+
+## Links
+
+- [Source and language documentation](https://github.com/davidson-nathan/tlps)
+- [Report an issue](https://github.com/davidson-nathan/tlps/issues)
+- [License: Apache 2.0](https://github.com/davidson-nathan/tlps/blob/main/LICENSE)

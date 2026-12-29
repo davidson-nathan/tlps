@@ -18,18 +18,6 @@ type decimalParts struct {
 	scale    *big.Int
 }
 
-func (n numberLexeme) equal(other numberLexeme) bool {
-	a, ea := decimalPartsFor(string(n))
-	b, eb := decimalPartsFor(string(other))
-	if ea != nil || eb != nil {
-		return false
-	}
-	if a.digits == "0" || b.digits == "0" {
-		return a.digits == "0" && b.digits == "0"
-	}
-	return a.negative == b.negative && a.digits == b.digits && a.scale.Cmp(b.scale) == 0
-}
-
 func (n numberLexeme) rational(l Limits) (*big.Rat, error) {
 	l = normalizeLimits(l)
 	if err := numberLimitError(string(n), l); err != nil {

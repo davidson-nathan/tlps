@@ -156,7 +156,7 @@ func (v Value) appendJSON(out *strings.Builder, maxBytes int) error {
 	}
 }
 
-func (v Value) truthy() bool { return !(v.Kind == NullKind || v.Kind == BoolKind && !v.Bool) }
+func (v Value) truthy() bool { return v.Kind != NullKind && (v.Kind != BoolKind || v.Bool) }
 func (v Value) length() int {
 	switch v.Kind {
 	case StringKind:

@@ -1287,7 +1287,7 @@ func TestAnonymousFieldTagsAndPointersAreStructural(t *testing.T) {
 	if err := Unmarshal([]byte(`const config = { baseConfig: { host: "localhost" }, port: 8080 };`), &got); err != nil {
 		t.Fatalf("tagged anonymous pointer decode failed: %v", err)
 	}
-	if got.Config.Base == nil || got.Config.Base.Host != "localhost" || got.Config.Port != 8080 {
+	if got.Config.Base == nil || got.Config.Host != "localhost" || got.Config.Port != 8080 {
 		t.Fatalf("decoded tagged config = %#v", got.Config)
 	}
 }

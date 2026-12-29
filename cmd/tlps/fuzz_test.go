@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/davidson-nathan/tlps/cmd/tlps/query"
-	"github.com/davidson-nathan/tlps/cmd/tlps/view"
 	tlps "github.com/davidson-nathan/tlps/go"
 )
 
@@ -52,12 +50,4 @@ func FuzzParseTLPSCanonicalRoundTrip(f *testing.F) {
 			t.Fatalf("canonical output is not idempotent")
 		}
 	})
-}
-
-func viewOpenForFuzz(source string, limits tlps.Limits) (query.Value, error) {
-	result, err := view.Open(view.Options{
-		Stdin:  bytes.NewBufferString(source),
-		Limits: limits,
-	})
-	return result.Value, err
 }

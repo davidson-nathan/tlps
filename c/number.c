@@ -1698,7 +1698,8 @@ static void output_byte(NumberOutput *output, uint8_t value)
 
 static void output_bytes(NumberOutput *output, const char *text, size_t length)
 {
-    memcpy(output->data + output->offset, text, length);
+    if (length != 0u)
+        memcpy(output->data + output->offset, text, length);
     output->offset += length;
 }
 

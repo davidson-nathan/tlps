@@ -1,7 +1,6 @@
-from decimal import Decimal, InvalidOperation
 import math
 import re
-
+from decimal import Decimal
 
 _LEXEME = re.compile(
     r"-?[0-9](?:_?[0-9])*(?:\.[0-9](?:_?[0-9])*)?"

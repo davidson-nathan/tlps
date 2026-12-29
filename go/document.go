@@ -46,7 +46,7 @@ func ParseFileWithLimits(path string, limits Limits) (*Document, error) {
 	if err != nil {
 		return nil, fmt.Errorf("tlps: %w", err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	data, err := io.ReadAll(io.LimitReader(file, limitedReadSize(limits.MaxInputBytes)))
 	if err != nil {
 		return nil, fmt.Errorf("tlps: %w", err)
@@ -137,14 +137,6 @@ func (d *Document) Equal(other *Document) bool {
 		}
 	}
 	return true
-}
-
-func cloneTypes(types map[string]*Type) map[string]*Type {
-	result := make(map[string]*Type, len(types))
-	for name, typ := range types {
-		result[name] = typ
-	}
-	return result
 }
 
 // Names returns the top-level const names in source order.

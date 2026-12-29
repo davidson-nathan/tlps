@@ -8,8 +8,8 @@ and encoding documents.
 The C project requires CMake 3.20 or newer and C17 and C++17 compilers.
 
 ```sh
-cmake -S c -B c/build -DCMAKE_BUILD_TYPE=Release
-cmake --build c/build
+cmake -S c -B build/c -DCMAKE_BUILD_TYPE=Release
+cmake --build build/c
 ```
 
 The library builds as a static archive by default. Set

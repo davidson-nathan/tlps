@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { resolve } from "node:path";
 
 test("worker loads the engine and returns plain analysis data", async () => {
-  const worker = new Worker(resolve(__dirname, "../engine-worker.js"));
+  const worker = new Worker(resolve(__dirname, "../../out/engine-worker.js"));
   try {
     const messages: any[] = [];
     const receive = async (predicate: (message: any) => boolean): Promise<any> => {
@@ -33,6 +33,10 @@ test("worker loads the engine and returns plain analysis data", async () => {
     const valid = await receive((message) => message.type === "result" && message.id === 1);
     assert.equal(valid.snapshot.declarations.length, 1);
     assert.deepEqual(valid.snapshot.diagnostics, []);
+
+    worker.postMessage({ type: "analyze", id: 3, text: "// note\nconst sample=1;", canonical: true });
+    const canonical = await receive((message) => message.type === "result" && message.id === 3);
+    assert.equal(canonical.snapshot.canonical, "const sample = 1;\n");
 
     worker.postMessage({
       type: "analyze",

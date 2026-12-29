@@ -95,15 +95,20 @@ class OwnedBuffer(C.Structure):
 
 class Limits(C.Structure):
     _fields_ = [("struct_size", U32), ("reserved", U32)] + [
-        (name, U64) for name in ("max_input_bytes max_output_bytes max_tokens max_depth "
-        "max_type_depth max_type_nodes max_declarations max_identifier_bytes "
-        "max_struct_fields max_map_entries max_array_entries max_string_bytes "
-        "max_key_bytes max_value_nodes max_enum_members max_union_branches "
-        "max_total_struct_fields max_total_enum_members max_total_union_branches "
-        "max_total_array_entries max_total_map_entries max_const_reference_work "
-        "max_reference_work max_validation_work max_union_work max_diagnostics "
-        "max_diagnostic_records max_related_spans max_conversion_nodes "
-        "max_number_digits").split()] + [("max_number_exponent", C.c_int64)]
+        (name, U64)
+        for name in (
+            'max_input_bytes', 'max_output_bytes', 'max_tokens',
+            'max_depth', 'max_type_depth', 'max_type_nodes',
+            'max_declarations', 'max_identifier_bytes', 'max_struct_fields',
+            'max_map_entries', 'max_array_entries', 'max_string_bytes',
+            'max_key_bytes', 'max_value_nodes', 'max_enum_members',
+            'max_union_branches', 'max_total_struct_fields', 'max_total_enum_members',
+            'max_total_union_branches', 'max_total_array_entries', 'max_total_map_entries',
+            'max_const_reference_work', 'max_reference_work', 'max_validation_work',
+            'max_union_work', 'max_diagnostics', 'max_diagnostic_records',
+            'max_related_spans', 'max_conversion_nodes', 'max_number_digits',
+        )
+    ] + [("max_number_exponent", C.c_int64)]
 
 
 class ParseOptions(C.Structure):
@@ -112,9 +117,9 @@ class ParseOptions(C.Structure):
 
 def _library():
     root = Path(__file__).resolve().parents[3]
-    candidates = [root / "c/build-shared/libtlps_c.so",
-                  root / "c/build-shared/libtlps_c.dylib",
-                  root / "c/build-shared/tlps_c.dll"]
+    candidates = [root / "build/c-shared/libtlps_c.so",
+                  root / "build/c-shared/libtlps_c.dylib",
+                  root / "build/c-shared/tlps_c.dll"]
     for item in candidates:
         if item.exists():
             return C.CDLL(str(item))

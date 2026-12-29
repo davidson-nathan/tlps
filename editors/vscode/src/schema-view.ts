@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { parse } from "./syntax";
 import type { DocumentAnalysis } from "./analysis";
 import type { SchemaType } from "./schema";
 
@@ -8,8 +9,10 @@ export class SchemaTreeItem extends vscode.TreeItem {
     public readonly canonical: string,
     collapsibleState: vscode.TreeItemCollapsibleState,
     public readonly revealName?: string,
+    public readonly parent?: SchemaTreeItem,
   ) {
     super(label, collapsibleState);
+    this.id = parent ? `${parent.id}/${label}` : `type/${revealName ?? label}`;
     this.command = revealName
       ? { command: "tlps.schema.reveal", title: "Reveal Schema Declaration", arguments: [this] }
       : undefined;
@@ -21,6 +24,7 @@ export class SchemaViewProvider implements vscode.TreeDataProvider<SchemaTreeIte
   private readonly emitter = new vscode.EventEmitter<SchemaTreeItem | undefined>();
   readonly onDidChangeTreeData = this.emitter.event;
   private editor: vscode.TextEditor | undefined;
+  private filter?: string;
   private readonly subscriptions: vscode.Disposable[];
   private refreshTimer?: ReturnType<typeof setTimeout>;
 
@@ -50,7 +54,35 @@ export class SchemaViewProvider implements vscode.TreeDataProvider<SchemaTreeIte
     if (item) return this.childrenOf(item);
     const document = this.editor?.document;
     const schema = document?.languageId === "tlps" ? this.analysis.snapshot(document)?.schema : undefined;
-    return (schema?.types ?? []).map((type) => typeItem(type));
+    return (schema?.types ?? []).filter((type) => Boolean(type.name) && type.kind !== "builtin" && (!this.filter || type.kind === this.filter)).map((type) => typeItem(type));
+  }
+
+  getParent(item: SchemaTreeItem): SchemaTreeItem | undefined { return item.parent; }
+
+  async expandAll(view: vscode.TreeView<SchemaTreeItem>): Promise<void> {
+    for (const item of this.getChildren()) {
+      if (item.collapsibleState !== vscode.TreeItemCollapsibleState.None) {
+        await view.reveal(item, { expand: 1, select: false, focus: false });
+      }
+    }
+  }
+
+  setFilter(kind?: string): void {
+    this.filter = kind;
+    this.refresh();
+  }
+
+  async revealType(name: string): Promise<void> {
+    const document = this.editor?.document;
+    if (!document) return;
+    const node = parse(document.getText()).root.children.find((item) =>
+      ["struct-declaration", "enum-declaration", "type-declaration"].includes(item.kind) &&
+      item.children[1]?.token?.text === name);
+    if (!node) return;
+    const editor = await vscode.window.showTextDocument(document, { preview: true });
+    const position = document.positionAt(node.children[1].span.start);
+    editor.selection = new vscode.Selection(position, position);
+    editor.revealRange(new vscode.Range(position, position), vscode.TextEditorRevealType.InCenter);
   }
 
   refresh(): void {
@@ -60,17 +92,18 @@ export class SchemaViewProvider implements vscode.TreeDataProvider<SchemaTreeIte
   async reveal(item: SchemaTreeItem): Promise<void> {
     const document = this.editor?.document;
     if (!document || document.languageId !== "tlps" || !item.revealName) return;
-    const offset = document.getText().indexOf(item.revealName);
-    if (offset < 0) return;
-    const locations = await vscode.commands.executeCommand<vscode.Location[]>(
-      "vscode.executeDefinitionProvider",
-      document.uri,
-      document.positionAt(offset),
-    );
-    const target = locations?.[0] ?? new vscode.Location(document.uri, document.positionAt(offset));
-    const editor = await vscode.window.showTextDocument(target.uri, { preview: true });
-    editor.selection = new vscode.Selection(target.range.start, target.range.end);
-    editor.revealRange(target.range, vscode.TextEditorRevealType.InCenter);
+    const tree = parse(document.getText());
+    const typeName = item.parent?.revealName ?? item.revealName;
+    const declaration = tree.root.children.find((node) => node.children[1]?.token?.text === typeName);
+    const member = item.parent && declaration?.children.find((node) =>
+      (node.kind === "struct-field" || node.kind === "enum-member") &&
+      node.children[0]?.token?.text === item.revealName);
+    const target = member?.children[0] ?? declaration?.children[1];
+    if (!target) return;
+    const editor = await vscode.window.showTextDocument(document, { preview: true });
+    const position = document.positionAt(target.span.start);
+    editor.selection = new vscode.Selection(position, position);
+    editor.revealRange(new vscode.Range(position, position), vscode.TextEditorRevealType.InCenter);
   }
 
   dispose(): void {
@@ -85,28 +118,36 @@ export class SchemaViewProvider implements vscode.TreeDataProvider<SchemaTreeIte
     const type = schema?.types.find((candidate) => candidate.name === item.revealName);
     if (!type) return [];
     if (type.kind === "struct") {
-      return type.fields.map((field) => new SchemaTreeItem(
+      return type.fields.map((field) => {
+        const child = new SchemaTreeItem(
         `${field.name}: ${field.type}${field.hasDefault ? " (default)" : field.optional ? " (optional)" : ""}`,
         field.type,
         vscode.TreeItemCollapsibleState.None,
-        field.name,
-      ));
+        field.name, item,
+        );
+        child.tooltip = `${field.type} · ${field.required ? "Required" : field.optional ? "Optional" : "Defaulted"}${field.defaultValue !== undefined ? ` · Default: ${field.defaultValue}` : ""}`;
+        return child;
+      });
     }
     if (type.kind === "enum") {
       return type.members.map((member) => new SchemaTreeItem(
-        member.value === undefined ? member.name : `${member.name} = ${String(member.value)}`,
+        member.literal !== undefined ? `${member.name} = ${member.literal}` : member.value === undefined ? member.name : `${member.name} = ${String(member.value)}`,
         member.name,
         vscode.TreeItemCollapsibleState.None,
-        member.name,
+        member.name, item,
       ));
     }
     if (type.kind === "union") {
-      return type.branches.map((branch, index) => new SchemaTreeItem(
+      return type.branches.map((branch, index) => {
+        const child = new SchemaTreeItem(
         type.branchLabels[index] ?? branch,
         branch,
         vscode.TreeItemCollapsibleState.None,
-        type.branchLabels[index] ?? branch,
-      ));
+        type.branchLabels[index] ?? branch, item,
+        );
+        if (type.requiresDiscriminator) item.tooltip = `Discriminator: ${type.discriminatorKey ?? "$type"}`;
+        return child;
+      });
     }
     return [];
   }

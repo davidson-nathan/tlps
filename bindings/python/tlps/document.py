@@ -1,6 +1,7 @@
 import ctypes as C
+
 from . import _abi as a
-from .errors import Diagnostic, ParseError, HandleClosedError
+from .errors import Diagnostic, HandleClosedError, ParseError
 from .value import Value
 
 
@@ -91,7 +92,7 @@ class Context:
                 out_length[0] = len(chunk)
                 out_end[0] = int(not chunk)
                 return 0
-            except BaseException as exc:
+            except BaseException as exc:  # noqa: BLE001 - exceptions cannot cross the C callback boundary
                 callback_error.append(exc)
                 out_length[0] = 0
                 out_end[0] = 0

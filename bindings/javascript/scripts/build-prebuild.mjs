@@ -76,7 +76,7 @@ export function verifyMacPrebuild(directory, arch) {
   }
 }
 
-export function main() {
+export async function main() {
   const linuxABI = process.platform === "linux"
     && !process.report?.getReport?.().header?.glibcVersionRuntime
     ? "musl"
@@ -89,8 +89,9 @@ export function main() {
   const paths = discoverNodePaths(process.execPath, process.platform);
   const scriptDir = dirname(fileURLToPath(import.meta.url));
   const packageDir = resolve(scriptDir, "..");
-  const buildDir = join(packageDir, "build", key);
-  const prebuildDir = join(packageDir, "prebuilds", key);
+  const nativeRoot = resolve(packageDir, "../../build/bindings/javascript");
+  const buildDir = join(nativeRoot, key);
+  const prebuildDir = join(nativeRoot, "prebuilds", key);
   preservePath(buildDir);
   const stagedDir = join(buildDir, "staged");
   mkdirSync(stagedDir, { recursive: true });
@@ -145,7 +146,7 @@ export function main() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
-    main();
+    await main();
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

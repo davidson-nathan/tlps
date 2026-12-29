@@ -14,7 +14,7 @@ make build-c-shared
 ```
 
 The target configures `c/` with `-DTLPS_BUILD_SHARED=ON` and writes
-`c/build-shared/libtlps_c.so` with library version `1.0` and SONAME `1`. The
+`build/c-shared/libtlps_c.so` with library version `1.0` and SONAME `1`. The
 ABI is major 1, minor 0. The Python binding searches that directory for
 `libtlps_c.so`, `libtlps_c.dylib`, or `tlps_c.dll`; the JavaScript native addon
 links the shared C ABI library at build time. Negotiate the ABI at runtime with
@@ -25,7 +25,7 @@ links the shared C ABI library at build time. Negotiate the ABI at runtime with
 | Package | Directory | Name and version | Runtime |
 |---|---|---|---|
 | Python | [`python/`](python/) | `tlps` 0.3.0 | Python 3.9+, standard library `ctypes` |
-| JavaScript and TypeScript | [`javascript/`](javascript/) | `@nathansan/tlps` 0.1.0 | Node.js 24+ with Node-API, ESM runtime and TypeScript declarations/codecs |
+| JavaScript and TypeScript | [`javascript/`](javascript/) | `@nathansan/tlps` 0.3.0 | Node.js 24+ with Node-API, ESM runtime and TypeScript declarations/codecs |
 
 - **Python** (`python/tlps/`): `Context` and `Document` with context managers,
   `Document.to_python()`, exact `Number` values, and `decode(value, type)` for

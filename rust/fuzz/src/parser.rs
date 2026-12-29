@@ -6,7 +6,7 @@ use libfuzzer_sys::fuzz_target;
 
 fn check(input: &[u8]) {
     let first = common::parse(input);
-    let fingerprint = |result: &Result<tlps::Document, tlps::Error>| match result {
+    let fingerprint = |result: &Result<tlps::Document, Box<tlps::Error>>| match result {
         Ok(document) => Ok((
             document.declarations().len(),
             document.canonical_with_limit(common::limits().max_output_bytes),

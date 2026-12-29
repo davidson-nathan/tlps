@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import "./vscode-mock";
-import { inlayHintData } from "../inlay-hints";
-import type { AnalysisSnapshot } from "../analysis";
-import type { SchemaSnapshot } from "../schema";
-import { parse } from "../syntax";
+import { inlayHintData } from "../src/inlay-hints";
+import type { AnalysisSnapshot } from "../src/analysis";
+import type { SchemaSnapshot } from "../src/schema";
+import { parse } from "../src/syntax";
 
 const schema: SchemaSnapshot = {
   types: [

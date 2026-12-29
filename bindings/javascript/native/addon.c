@@ -266,14 +266,11 @@ static napi_value throw_status(napi_env env, Tlps_Status status)
     return NULL;
 }
 
-static int read_limit(napi_env env, napi_value source, const char* name, uint64_t* target)
+static int read_limit_value(napi_env env, napi_value source, const char* name, uint64_t* target)
 {
-    bool present = false;
     bool lossless = false;
     napi_value value;
     napi_valuetype type;
-    if (napi_has_named_property(env, source, name, &present) != napi_ok || !present)
-        return 1;
     if (napi_get_named_property(env, source, name, &value) != napi_ok || napi_typeof(env, value, &type) != napi_ok)
         return 0;
     if (type == napi_bigint)
@@ -290,6 +287,14 @@ static int read_limit(napi_env env, napi_value source, const char* name, uint64_
     return 0;
 }
 
+static int read_limit(napi_env env, napi_value source, const char* name, uint64_t* target)
+{
+    bool present = false;
+    if (napi_has_named_property(env, source, name, &present) != napi_ok)
+        return 0;
+    return !present || read_limit_value(env, source, name, target);
+}
+
 static int read_limit_alias(
     napi_env env, napi_value source, const char* first_name, const char* second_name, uint64_t* first_target,
     uint64_t* second_target
@@ -304,7 +309,7 @@ static int read_limit_alias(
         return 0;
     if (!first_present && !second_present)
         return 1;
-    if (!read_limit(env, source, first_present ? first_name : second_name, &value))
+    if (!read_limit_value(env, source, first_present ? first_name : second_name, &value))
         return 0;
     *first_target = value;
     *second_target = value;

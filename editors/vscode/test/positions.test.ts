@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { byteSpanToIndexRange } from "../positions";
+import { byteSpanToIndexRange } from "../src/positions";
 
 test("byte spans map UTF-8 offsets to UTF-16 indices", () => {
   const text = 'const x = "é😀"; @';

@@ -1,14 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { preservePath } from "../../../scripts/preserve-path.mjs";
 import { validatePrebuilds } from "../scripts/validate-prebuilds.mjs";
 
-const packageDir = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const packageDir = resolve(fileURLToPath(new URL("../../../build/npm/", import.meta.url)));
 const targets = ["linux-x64-gnu", "linux-arm64-gnu", "darwin-x64", "darwin-arm64", "win32-x64"];
 const hostTarget = process.platform === "linux"
   ? `linux-${process.arch}-gnu` : `${process.platform}-${process.arch}`;
@@ -30,6 +30,27 @@ test("release validation requires the Linux ARM64 prebuild", async () => {
       mkdirSync(join(root, "prebuilds", target), { recursive: true });
     }
     await assert.rejects(validatePrebuilds(root), /expected prebuild targets .*linux-arm64-gnu/);
+  } finally {
+    preservePath(root);
+  }
+});
+
+test("local release validation accepts only the requested supported targets", async () => {
+  const root = mkdtempSync(join(tmpdir(), "tlps-local-validation-"));
+  try {
+    cpSync(join(packageDir, "package.json"), join(root, "package.json"));
+    const target = "linux-x64-gnu";
+    const directory = join(root, "prebuilds", target);
+    mkdirSync(directory, { recursive: true });
+    for (const file of ["tlps_napi.node", "libtlps_c.so.1"]) {
+      writeFileSync(join(directory, file), "fixture");
+    }
+    assert.equal(await validatePrebuilds(root, [target]), true);
+    await assert.rejects(validatePrebuilds(root), /expected prebuild targets/);
+    await assert.rejects(validatePrebuilds(root, []), /expected prebuild targets/);
+    await assert.rejects(validatePrebuilds(root, ["unsupported"]), /expected prebuild targets/);
+    writeFileSync(join(directory, "unexpected"), "fixture");
+    await assert.rejects(validatePrebuilds(root, [target]), /must contain exactly/);
   } finally {
     preservePath(root);
   }

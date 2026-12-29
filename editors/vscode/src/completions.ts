@@ -9,6 +9,7 @@ interface CompletionData {
   label: string;
   detail: string;
   insertText?: string;
+  sortText?: string;
   kind: vscode.CompletionItemKind;
 }
 
@@ -27,6 +28,7 @@ export class TlpsCompletionProvider implements vscode.CompletionItemProvider {
     return completionData(tree, schema, offset).map((data) => {
       const item = new vscode.CompletionItem(data.label, data.kind);
       item.detail = data.detail;
+      if (data.sortText) item.sortText = data.sortText;
       if (data.insertText !== undefined) item.insertText = data.insertText;
       return item;
     });
@@ -38,6 +40,21 @@ export function completionData(
   schema: SchemaSnapshot | undefined,
   offset: number,
 ): CompletionData[] {
+  if (/\bdefault\s+[A-Za-z_]*$/.test(tree.source.slice(0, offset))) {
+    return tree.root.children.filter((node) => node.kind === "const-declaration")
+      .map((node) => node.children[1]?.token?.text).filter((name): name is string => Boolean(name))
+      .map((name) => ({ label: name, detail: "TLPS constant", kind: vscode.CompletionItemKind.Constant }));
+  }
+  const declaration = enclosingNode(tree.root, offset, (node) =>
+    node.kind === "struct-declaration" || node.kind === "enum-declaration");
+  if (declaration && !isTypePosition(tree.source, offset)) {
+    const before = tree.source.slice(declaration.span.start, offset);
+    if (before.includes("{") && /(?:\{|;|\n)\s*[A-Za-z_]*$/.test(before)) {
+      return declaration.kind === "struct-declaration"
+        ? [{ label: "field", detail: "Declare a struct field", insertText: "field: string", kind: vscode.CompletionItemKind.Field }]
+        : [{ label: "Member", detail: "Declare an enum member", insertText: 'Member = "value"', kind: vscode.CompletionItemKind.EnumMember }];
+    }
+  }
   const structValue = enclosingNode(tree.root, offset, (node) =>
     node.kind === "struct-value" || node.kind === "forced-instantiation");
   if (structValue) return structFields(structValue, schema);
@@ -75,8 +92,9 @@ function structFields(node: SyntaxNode, schema: SchemaSnapshot | undefined): Com
   }
   return type.fields.filter((field) => !used.has(field.name)).map((field) => ({
     label: field.name,
-    detail: `${field.type}${field.required ? ", required" : field.hasDefault ? ", defaulted" : ", optional"}`,
+    detail: `${field.type}${field.required ? ", required" : field.hasDefault ? ", defaulted" : ", optional"}${field.defaultValue !== undefined ? ` = ${field.defaultValue}` : ""}`,
     insertText: `${field.name} = `,
+    sortText: `${field.required ? "0" : "1"}_${field.name}`,
     kind: vscode.CompletionItemKind.Field,
   }));
 }

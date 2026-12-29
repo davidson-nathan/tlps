@@ -1,6 +1,6 @@
 import * as assert from "node:assert/strict";
 import * as vscode from "vscode";
-import { TlpsDocumentFormattingProvider } from "../format";
+import { TlpsDocumentFormattingProvider } from "../src/format";
 
 export async function run(): Promise<void> {
   const extension = vscode.extensions.getExtension("nathansan.tlps");
@@ -21,6 +21,19 @@ export async function run(): Promise<void> {
     assert.fail("engine did not become ready inside the extension host");
   };
   await waitUntilReady();
+
+  const commands = await vscode.commands.getCommands(true);
+  for (const command of ["tlps.query", "tlps.previewJson", "tlps.exportJson", "tlps.copyJson",
+    "tlps.canonicalPreview", "tlps.formatCanonical", "tlps.compare", "tlps.merge", "tlps.editValue",
+    "tlps.schemaSearch", "tlps.schemaFilter", "tlps.schemaExpand", "tlps.inspect", "tlps.setDefault"]) {
+    assert.ok(commands.includes(command), `command ${command} is registered`);
+  }
+  const lensDocument = await vscode.workspace.openTextDocument({ language: "tlps", content: "const sample = 1;" });
+  const lenses = await vscode.commands.executeCommand<vscode.CodeLens[]>("vscode.executeCodeLensProvider", lensDocument.uri);
+  assert.ok(lenses?.some((lens) => lens.command?.command === "tlps.previewNamed"), "constant preview CodeLens is available");
+  const workspaceSymbols = await vscode.commands.executeCommand<vscode.SymbolInformation[]>(
+    "vscode.executeWorkspaceSymbolProvider", "sample");
+  assert.ok(workspaceSymbols?.some((symbol) => symbol.name === "sample"), "workspace symbols include open documents");
   const document = await vscode.workspace.openTextDocument({
     language: "tlps",
     content: "struct Point {\n  x = 1;\n}\nconst sample = { value: Point{} };",
@@ -46,8 +59,8 @@ export async function run(): Promise<void> {
     assert.equal(iconUri.scheme, extension.extensionUri.scheme);
   }
   assert.equal(
-    vscode.workspace.getConfiguration("editor", document.uri).get("wordBasedSuggestions"),
-    false,
+    vscode.workspace.getConfiguration("editor", { uri: document.uri, languageId: "tlps" }).get("wordBasedSuggestions"),
+    "off",
   );
   assert.ok(
     manifest.contributes.views.tlps.some((view) =>
@@ -215,7 +228,11 @@ export async function run(): Promise<void> {
   );
   await vscode.window.showTextDocument(formatDocument);
   await vscode.commands.executeCommand("tlps.format");
-  assert.equal(formatDocument.getText(), "const value = {\n  key: 1\n};\n");
+  const formatDeadline = Date.now() + 3000;
+  while (formatDocument.getText() === "const value={key:1};\n" && Date.now() < formatDeadline) {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  assert.match(formatDocument.getText(), /^const value = \{\n[ \t]+key: 1\n\};\n$/);
 
   const validationDocument = await vscode.workspace.openTextDocument({
     language: "tlps",
@@ -232,6 +249,9 @@ export async function run(): Promise<void> {
     assert.fail(`expected TLPS2004 diagnostic state: ${expected}`);
   };
   await waitForDiagnostic(true);
+  const categorized = vscode.languages.getDiagnostics(validationDocument.uri).find((item) => item.code === "TLPS2004");
+  assert.ok(categorized?.source?.startsWith("tlps/"), "diagnostic exposes its category");
+  assert.ok(categorized?.relatedInformation?.length, "diagnostic links to the struct declaration");
   const fix = new vscode.WorkspaceEdit();
   fix.replace(
     validationDocument.uri,
@@ -254,8 +274,8 @@ export async function run(): Promise<void> {
     },
     {
       code: "TLPS6009",
-      content: "struct Strings { name: string }\nstruct Numbers { count: int64 }\n" +
-        "type Value = Strings | Numbers\nconst value: Value = { count: 1 }",
+      content: "type Numbers = map<number>\ntype Strings = map<string>\n" +
+        "type Value = Numbers | Strings\nconst value: Value = { count: 1 }",
     },
     {
       code: "TLPS4002",

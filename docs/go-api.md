@@ -1,8 +1,8 @@
 # Go API guide
 
 Install the Go module with `go get github.com/davidson-nathan/tlps/go`.
-This requires a published `go/vX.Y.Z` tag. The latest release predates Go
-module tags, so use the source checkout until a new release is published.
+To update an existing dependency, run
+`go get github.com/davidson-nathan/tlps/go@latest`.
 The [language specification](tlps-language-specification.md) defines TLPS syntax
 and semantics. Start with the [README](../README.md) for a basic example.
 

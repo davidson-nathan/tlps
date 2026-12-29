@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import "./vscode-mock";
-import { convertDiagnostics } from "../diagnostics";
-import { format } from "../format";
-import { lex, reconstruct } from "../lexer";
-import { parse, type SyntaxNode } from "../syntax";
+import { convertDiagnostics } from "../src/diagnostics";
+import { format } from "../src/format";
+import { lex, reconstruct } from "../src/lexer";
+import { parse, type SyntaxNode } from "../src/syntax";
 import { fixtureSources, loadEngine } from "./helpers";
 
 test("lexer exactly reconstructs every fixture source", async () => {

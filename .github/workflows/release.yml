@@ -55,7 +55,9 @@ jobs:
     if: github.event_name != 'workflow_dispatch'
     needs: verify
     runs-on: ubuntu-24.04
-    environment: release-approval
+    environment:
+      name: release-approval
+      deployment: false
     permissions: {}
     steps:
       - run: echo "Approved $GITHUB_REF_NAME"
@@ -142,6 +144,8 @@ jobs:
           }
           GO
           go run .
+      - name: Verify artifact versions
+        run: python3 -B scripts/check-release-artifacts.py tlps "$GITHUB_REF_NAME" dist
       - name: Publish verified release assets
         working-directory: dist
         env:
@@ -162,7 +166,9 @@ jobs:
 
   npm:
     needs: release
-    environment: npm
+    environment:
+      name: npm
+      deployment: false
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -198,7 +204,9 @@ jobs:
   vscode:
     if: github.event_name != 'workflow_dispatch' && !contains(github.ref_name, '-')
     needs: release
-    environment: vscode-marketplace
+    environment:
+      name: vscode-marketplace
+      deployment: false
     runs-on: ubuntu-24.04
     permissions:
       contents: read

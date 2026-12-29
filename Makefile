@@ -2,19 +2,19 @@
 
 GO := go
 GOFMT ?= $(shell $(GO) env GOROOT)/bin/gofmt
-TLPS_BIN ?= tmp/bin/tlps
-TLPS_VERSION ?=
+TLPS_BIN ?= bin/tlps
+TLPS_VERSION ?= v0.3.0
 TLPS_SPEC_VERSION ?= v0.3.0
 TLPS_API_REVISION ?= ff34bf2198bed34a1c8f35e80c29330a281b1600
 PYTHON ?= python3
 VERBOSE ?= 0
 GO_DIR := go
 CMAKE := cmake
-C_BUILD_DIR := c/build
-CPP_BUILD_DIR := cpp/build
-C_FUZZ_BUILD_DIR := c/build-fuzz
-CPP_FUZZ_BUILD_DIR := cpp/build-fuzz
-FUZZ_WORK_DIR := tmp/fuzz-work
+C_BUILD_DIR := build/c
+CPP_BUILD_DIR := build/cpp
+C_FUZZ_BUILD_DIR := build/fuzz/c
+CPP_FUZZ_BUILD_DIR := build/fuzz/cpp
+FUZZ_WORK_DIR := build/fuzz/work
 FUZZ_SEED_DIR := tests/fixtures/fuzz
 FUZZ_TARGETS := lexer parser marshal
 FUZZ_SECONDS ?= 300
@@ -29,7 +29,7 @@ CPP_FORMAT_FILES := $(wildcard cpp/*.cpp cpp/*.hpp cpp/*.h) $(shell find $(CPP_F
 
 .DEFAULT_GOAL := test
 
-.PHONY: all build build-all build-go build-cli build-c build-c-shared build-bindings build-bindings-abi build-bindings-js build-c-spec build-c-integration-corpus build-cpp build-rust typecheck-bindings package-bindings test-bindings-js-package test-bindings-pack install-vscode package-vscode package-vscode-all dev-vscode check-go-modules
+.PHONY: all build build-all build-go build-cli build-c build-c-shared build-bindings build-bindings-abi build-bindings-js build-c-spec build-c-integration-corpus build-cpp build-rust typecheck-bindings package-bindings test-bindings-js-package test-bindings-pack package-vscode check-go-modules
 all: test
 
 build: build-all
@@ -48,12 +48,12 @@ build-c:
 	$(CMAKE) --build $(C_BUILD_DIR)
 
 build-c-shared:
-	$(CMAKE) -S c -B c/build-shared -DCMAKE_BUILD_TYPE=Release -DTLPS_BUILD_SHARED=ON
-	$(CMAKE) --build c/build-shared
+	$(CMAKE) -S c -B build/c-shared -DCMAKE_BUILD_TYPE=Release -DTLPS_BUILD_SHARED=ON
+	$(CMAKE) --build build/c-shared
 
 build-bindings-abi: build-c-shared
-	$(CMAKE) -S bindings/tests -B bindings/tests/build -DTLPS_SHARED_LIBRARY=$(CURDIR)/c/build-shared/libtlps_c.so
-	$(CMAKE) --build bindings/tests/build
+	$(CMAKE) -S bindings/tests -B build/bindings/tests -DTLPS_SHARED_LIBRARY=$(CURDIR)/build/c-shared/libtlps_c.so
+	$(CMAKE) --build build/bindings/tests
 
 build-bindings-js:
 	node bindings/javascript/scripts/build-prebuild.mjs
@@ -65,9 +65,8 @@ typecheck-bindings:
 	fi
 	tsc --noEmit -p bindings/javascript/tsconfig.json
 
-package-bindings:
-	mkdir -p tmp/pack
-	npm pack --pack-destination tmp/pack bindings/javascript
+package-bindings: build-bindings-js
+	node tools/package-release.mjs
 
 build-bindings: build-bindings-abi build-bindings-js
 
@@ -86,7 +85,7 @@ build-cpp:
 build-rust:
 	@if test -f rust/Cargo.toml; then cargo build --manifest-path rust/Cargo.toml; fi
 
-.PHONY: test test-all test-go test-cli test-c test-c-shared test-bindings test-bindings-abi test-bindings-python test-bindings-js test-bindings-js-native test-bindings-typed test-bindings-js-package test-bindings-js-package-local test-bindings-pack test-c-spec test-c-integration-corpus test-cpp test-rust test-short test-coverage test-vscode test-vscode-host
+.PHONY: test test-all test-go test-cli test-c test-c-shared test-bindings test-bindings-abi test-bindings-python test-bindings-js test-bindings-js-native test-bindings-typed test-bindings-js-package test-bindings-js-package-local test-bindings-pack test-c-spec test-c-integration-corpus test-cpp test-rust test-short test-coverage test-vscode
 test: test-all
 
 test-all:
@@ -107,13 +106,13 @@ test-c:
 	ctest --test-dir $(C_BUILD_DIR) --output-on-failure
 
 test-c-shared: build-c-shared
-	ctest --test-dir c/build-shared -R '^tlps_(abi|public_api|api_views|encoding|memory_safety)$$' --output-on-failure
+	ctest --test-dir build/c-shared -R '^tlps_(abi|public_api|api_views|encoding|memory_safety)$$' --output-on-failure
 
 test-bindings-abi: build-bindings-abi
-	ctest --test-dir bindings/tests/build --output-on-failure
+	ctest --test-dir build/bindings/tests --output-on-failure
 
 test-bindings-python: build-c-shared
-	PYTHONPATH=bindings/python python3 -m unittest discover -s bindings/python/tests -t bindings/python -v
+	PYTHONPATH=bindings/python python3 -B -m unittest discover -s bindings/python/tests -t bindings/python -v
 
 test-bindings-js: build-bindings-js
 	node --test bindings/javascript/tests/abi.test.mjs bindings/javascript/tests/build-prebuild.test.mjs bindings/javascript/tests/convert.test.mjs bindings/javascript/tests/errors.test.mjs bindings/javascript/tests/lifecycle.test.mjs bindings/javascript/tests/native-loader.test.mjs bindings/javascript/tests/numbers.test.mjs
@@ -126,7 +125,8 @@ test-bindings-js-package:
 	node --test bindings/javascript/tests/package.test.mjs
 
 # The release target above requires artifacts from every platform.
-test-bindings-js-package-local:
+test-bindings-js-package-local: build-bindings-js
+	node tools/package-release.mjs --no-pack
 	node --test --test-skip-pattern='all platforms' bindings/javascript/tests/package.test.mjs
 
 test-bindings-pack: test-bindings-js-package
@@ -134,29 +134,26 @@ test-bindings-pack: test-bindings-js-package
 test-bindings-typed:
 	node --test bindings/javascript/tests/types.test.ts bindings/javascript/tests/codec.test.ts bindings/javascript/tests/spec.test.ts
 
-test-vscode: install-vscode build-bindings-js
+# VS Code extension. Provision development dependencies with npm ci in editors/vscode.
+# Set HOST=1 to run extension-host tests instead of unit tests.
+# Set VS_CODE_TARGET=all to package every target with prepared native prebuilds.
+test-vscode: build-bindings-js
 	npm --prefix editors/vscode run compile
-	node --test editors/vscode/out/test/*.test.js
-
-test-vscode-host: install-vscode build-bindings-js
-	npm --prefix editors/vscode run compile
-	node editors/vscode/out/test/run-host.js
-
-install-vscode:
-	npm --prefix editors/vscode ci
+	npm --prefix editors/vscode run test:compile
+ifeq ($(HOST),1)
+	node editors/vscode/out-test/test/run-host.js
+else
+	node --test editors/vscode/out-test/test/*.test.js
+endif
 
 package-vscode: build-bindings-js
-	npm --prefix editors/vscode run compile
-	node editors/vscode/package.mjs $(if $(VS_CODE_TARGET),--target $(VS_CODE_TARGET),) $(if $(VS_CODE_VERSION),--version $(VS_CODE_VERSION),)
-
-package-vscode-all: build-bindings-js
-	npm --prefix editors/vscode run compile
+ifeq ($(VS_CODE_TARGET),all)
 	@for target in linux-x64 linux-arm64 darwin-x64 darwin-arm64 win32-x64; do \
 		node editors/vscode/package.mjs --target "$$target" $(if $(VS_CODE_VERSION),--version $(VS_CODE_VERSION),) || exit 1; \
 	done
-
-dev-vscode:
-	npm --prefix editors/vscode run watch
+else
+	node editors/vscode/package.mjs $(if $(VS_CODE_TARGET),--target $(VS_CODE_TARGET),) $(if $(VS_CODE_VERSION),--version $(VS_CODE_VERSION),)
+endif
 
 test-bindings: build-bindings test-bindings-abi test-bindings-python test-bindings-js test-bindings-js-native typecheck-bindings test-bindings-typed test-bindings-js-package-local
 
@@ -178,8 +175,9 @@ test-short:
 	$(GO) -C $(GO_DIR) test -short ./...
 
 test-coverage:
-	$(GO) -C $(GO_DIR) test -race -coverprofile=../coverage.out -covermode=atomic ./...
-	$(GO) -C $(GO_DIR) tool cover -html=../coverage.out -o ../coverage.html
+	mkdir -p coverage
+	$(GO) -C $(GO_DIR) test -race -coverprofile=../coverage/coverage.out -covermode=atomic ./...
+	$(GO) -C $(GO_DIR) tool cover -html=../coverage/coverage.out -o ../coverage/coverage.html
 
 .PHONY: fuzz fuzz-smoke fuzz-go fuzz-cli fuzz-c fuzz-cpp fuzz-rust
 fuzz: fuzz-go fuzz-cli fuzz-c fuzz-cpp fuzz-rust
@@ -290,7 +288,7 @@ staticcheck:
 check: check-go-format vet test
 
 clean:
-	rm -rf coverage.out coverage.html $(C_BUILD_DIR) c/build-shared $(CPP_BUILD_DIR) $(C_FUZZ_BUILD_DIR) $(CPP_FUZZ_BUILD_DIR) $(FUZZ_WORK_DIR) bindings/tests/build bindings/javascript/build bindings/javascript/prebuilds tmp/pack rust/fuzz/target rust/fuzz/corpus rust/fuzz/artifacts
+	rm -rf coverage/coverage.out coverage/coverage.html $(C_BUILD_DIR) build/c-shared $(CPP_BUILD_DIR) $(C_FUZZ_BUILD_DIR) $(CPP_FUZZ_BUILD_DIR) $(FUZZ_WORK_DIR) build/bindings/tests build/bindings/javascript build/npm dist/npm dist/vscode rust/fuzz/target rust/fuzz/corpus rust/fuzz/artifacts
 	$(GO) -C $(GO_DIR) clean ./...
 	@if test -f rust/Cargo.toml; then cargo clean --manifest-path rust/Cargo.toml; fi
 	@if test -f rust/fuzz/Cargo.toml; then cargo clean --manifest-path rust/fuzz/Cargo.toml; fi
@@ -304,12 +302,8 @@ help:
 		'build-c-integration-corpus Build the C integration corpus tests' \
 		'build-bindings Build the optional binding components (C ABI, JavaScript)' \
 		'build-bindings-js Build and stage the host JavaScript prebuild' \
-		'install-vscode Install VS Code extension development dependencies' \
-		'test-vscode Run VS Code extension unit tests' \
-		'test-vscode-host Run VS Code extension-host tests' \
-		'package-vscode Package a VSIX for VS_CODE_TARGET or the host' \
-		'package-vscode-all Package VSIX files for all supported targets' \
-		'dev-vscode Watch and compile extension TypeScript sources' \
+		'test-vscode Run VS Code unit tests (HOST=1 for extension-host tests)' \
+		'package-vscode Package a VSIX (VS_CODE_TARGET=all for all targets)' \
 		'typecheck-bindings Type-check the JavaScript package declarations' \
 		'package-bindings Pack the @nathansan/tlps npm artifact' \
 		'test           Test all available implementations' \
@@ -333,6 +327,13 @@ help:
 		'check-go-modules Check the root and library Go module graphs' \
 		'staticcheck    Run Go static analysis' \
 		'check          Check Go formatting, run vet, and run tests' \
+		'npm-build   Build the JavaScript binding' \
+		'npm-test    Test the JavaScript binding' \
+		'npm-package Package the npm binding' \
+		'test-python Test the Python binding' \
+		'test-javascript Test the JavaScript binding' \
+		'version-test Test version verification' \
+		'version-e2e Test version propagation or release artifacts' \
 		'clean          Remove build artifacts'
 
 # Local suites used by the test report.
@@ -358,3 +359,28 @@ ci-native:
 
 ci-package: build-bindings-js
 	bash scripts/ci-release.sh package
+
+.PHONY: version-test
+version-test: ## Test release version verification
+	python3 -B scripts/test-release-artifacts.py
+
+# Verify the artifacts produced by the existing release workflow.
+.PHONY: version-e2e
+version-e2e: version-test ## Verify version propagation through builds
+	GOPROXY=off GOSUMDB=off GOWORK=off python3 -B scripts/test-version-build.py
+	@if [ -n "$(RELEASE_TAG)$(ARTIFACT_DIR)" ]; then \
+		test -n "$(RELEASE_TAG)" && test -n "$(ARTIFACT_DIR)" || { echo "Provide both RELEASE_TAG and ARTIFACT_DIR"; exit 2; }; \
+		python3 -B scripts/check-release-artifacts.py tlps "$(RELEASE_TAG)" "$(ARTIFACT_DIR)"; \
+	fi
+
+# Common binding and npm entry points.
+.PHONY: npm-build npm-test npm-package test-python test-javascript
+npm-build: build-bindings-js ## Build the JavaScript binding
+
+npm-test: test-bindings-js ## Run JavaScript binding tests
+
+npm-package: package-bindings ## Pack the JavaScript binding
+
+test-python: test-bindings-python ## Run Python binding tests
+
+test-javascript: test-bindings-js ## Run JavaScript binding tests

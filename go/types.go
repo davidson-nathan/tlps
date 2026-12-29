@@ -249,10 +249,6 @@ func compositeType(kind TypeKind, args ...*Type) *Type {
 	return &Type{kind: kind, args: append([]*Type(nil), args...), identity: string(kind) + "<" + strings.Join(parts, ",") + ">"}
 }
 
-func namedType(kind TypeKind, name string, underlying *Type) *Type {
-	return &Type{kind: kind, name: name, underlying: underlying, identity: string(kind) + ":" + name}
-}
-
 func namedTypeName(typ *Type) string {
 	if typ == nil {
 		return ""
