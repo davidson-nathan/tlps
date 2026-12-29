@@ -1,26 +1,29 @@
 name: CI
 
-# Continuous Integration workflow
-# Runs tests on every push and pull request
-
 on:
   workflow_call:
     inputs:
-      version:
-        required: true
-        type: string
+      native_only:
+        type: boolean
+        default: false
   push:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
 
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}-${{ github.workflow }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref_type == 'branch' }}
+
 permissions:
   contents: read
 
 jobs:
-  test:
-    name: Test
+  quality:
+    name: Code Quality & Core Tests
+    if: inputs.native_only != true
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -59,22 +62,6 @@ jobs:
         if: hashFiles('rust/Cargo.toml') != ''
         run: rustc --version && cargo --version
 
-  staticcheck:
-    name: Static analysis
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
-        with:
-          go-version: "1.21"
-          cache: true
-          cache-dependency-path: |
-            go.mod
-            go/go.mod
-
       - name: Run go-staticcheck when available
         run: |
           if command -v go-staticcheck >/dev/null 2>&1; then
@@ -82,22 +69,6 @@ jobs:
           else
             echo 'go-staticcheck unavailable, optional analysis skipped'
           fi
-
-  fuzz-smoke:
-    name: Fuzz smoke
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
-        with:
-          go-version: "1.21"
-          cache: true
-          cache-dependency-path: |
-            go.mod
-            go/go.mod
 
       - name: Fuzz Go targets
         run: make fuzz-go FUZZ_SECONDS=10
@@ -118,24 +89,26 @@ jobs:
             make fuzz-rust FUZZ_SECONDS=10
           fi
 
-  vscode:
-    name: VS Code extension tests
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 24
 
-      - name: Run compiled extension tests
-        run: make test-vscode
+      - name: Install VS Code extension dependencies
+        run: npm ci --prefix editors/vscode
 
-  bindings-native:
-    name: Native binding (${{ matrix.target }})
+      - name: Install JavaScript development dependencies
+        run: |
+          npm install --global pnpm@12.29.0
+          pnpm --dir bindings/javascript install --frozen-lockfile
+          echo "$PWD/bindings/javascript/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Test extension, local package and TypeScript bindings
+        run: make test-vscode test-bindings-js-package-local typecheck-bindings test-bindings-typed
+
+  native-bindings:
+    name: Platform Tests · ${{ matrix.label }}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -143,18 +116,23 @@ jobs:
           - target: linux-x64-gnu
             vscode-target: linux-x64
             runner: ubuntu-22.04
+            label: Linux x64
           - target: linux-arm64-gnu
             vscode-target: linux-arm64
             runner: ubuntu-24.04-arm
+            label: Linux ARM64
           - target: darwin-arm64
             vscode-target: darwin-arm64
             runner: macos-26
+            label: macOS ARM64
           - target: darwin-x64
             vscode-target: darwin-x64
             runner: macos-26-intel
+            label: macOS x64
           - target: win32-x64
             vscode-target: win32-x64
             runner: windows-2022
+            label: Windows x64
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -193,6 +171,7 @@ jobs:
         run: node bindings/javascript/scripts/build-prebuild.mjs
 
       - name: Install VS Code extension dependencies
+        if: runner.os == 'macOS'
         run: npm ci --prefix editors/vscode
 
       - name: Test VS Code extension on macOS
@@ -203,24 +182,6 @@ jobs:
           npm --prefix editors/vscode run test:compile
           node --test editors/vscode/out-test/test/*.test.js
 
-      - name: Package VSIX
-        env:
-          VS_CODE_TARGET: ${{ matrix.vscode-target }}
-          VS_CODE_VERSION: ${{ inputs.version }}
-        run: node editors/vscode/package.mjs
-
-      - name: Verify VSIX
-        shell: bash
-        run: python3 editors/vscode/scripts/verify-vsix.py dist/vscode/${{ matrix.vscode-target }}/*.vsix
-
-      - name: Upload VSIX
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: vscode-vsix-${{ matrix.vscode-target }}
-          path: dist/vscode/${{ matrix.vscode-target }}/*.vsix
-          if-no-files-found: error
-          retention-days: 7
-
       - name: Test JavaScript binding
         run: |
           node --test bindings/javascript/tests/build-prebuild.test.mjs
@@ -228,12 +189,13 @@ jobs:
           node --test bindings/javascript/tests/spec.test.mjs
 
       - name: Upload target prebuild
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: prebuilds-${{ matrix.target }}
           path: build/bindings/javascript/prebuilds/${{ matrix.target }}
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
 
       - name: Install C and C++ SDK
         shell: bash
@@ -247,115 +209,11 @@ jobs:
           cmake --build build/cpp --config Release --target tlps_cpp
           cmake --install build/cpp --config Release --prefix "$PWD/sdk"
           tar -czf "tlps-sdk-$TARGET.tar.gz" -C sdk .
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - name: Upload platform SDK
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: release-sdk-${{ matrix.target }}
+          retention-days: 30
           path: tlps-sdk-*.tar.gz
           if-no-files-found: error
-
-  bindings-package:
-    name: Package @nathansan/tlps
-    runs-on: ubuntu-latest
-    needs: bindings-native
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: 24
-
-      - name: Download prebuild artifacts
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          pattern: prebuilds-*
-          path: tmp/prebuilds
-
-      - name: Assemble prebuild directories
-        shell: bash
-        run: |
-          for artifact in tmp/prebuilds/prebuilds-*; do
-            target="${artifact##*/prebuilds-}"
-            mkdir -p "build/bindings/javascript/prebuilds/$target"
-            cp "$artifact"/* "build/bindings/javascript/prebuilds/$target/"
-          done
-
-      - name: Set up pnpm and JavaScript dependencies
-        run: |
-          npm install --global pnpm@12.29.0
-          pnpm --dir bindings/javascript install --frozen-lockfile
-          echo "$PWD/bindings/javascript/node_modules/.bin" >> "$GITHUB_PATH"
-
-      - name: Build and test browser WebAssembly
-        shell: bash
-        run: |
-          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
-          "$RUNNER_TEMP/emsdk/emsdk" install 4.0.23
-          "$RUNNER_TEMP/emsdk/emsdk" activate 4.0.23
-          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
-          pnpm --dir bindings/javascript run build:wasm
-          pnpm --dir bindings/javascript run test:wasm
-
-      - name: Assemble and pack npm package
-        env:
-          TLPS_PACKAGE_VERSION: ${{ inputs.version }}
-        run: node tools/package-release.mjs --all
-      - name: Test public package and declarations
-        run: |
-          node build/npm/scripts/validate-prebuilds.mjs
-          make test-bindings-js-package
-          make typecheck-bindings
-          make test-bindings-typed
-
-      - name: Verify packed native artifacts match matrix builds
-        shell: bash
-        run: |
-          archive="$(find dist/npm -maxdepth 1 -name '*.tgz' -print -quit)"
-          test -n "$archive"
-          mkdir -p dist/npm/extracted
-          tar -xzf "$archive" -C dist/npm/extracted
-          for target in linux-x64-gnu linux-arm64-gnu darwin-arm64 darwin-x64 win32-x64; do
-            for file in build/npm/prebuilds/"$target"/*; do
-              relative="${file#build/npm/}"
-              cmp "$file" "dist/npm/extracted/package/$relative"
-            done
-          done
-
-      - name: Record the package checksum
-        working-directory: dist/npm
-        run: |
-          packages=( *.tgz )
-          [[ ${#packages[@]} == 1 && -s "${packages[0]}" ]]
-          sha256sum -- "${packages[0]}" > "${packages[0]}.sha256"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: npm-package
-          path: dist/npm/*.tgz*
-          if-no-files-found: error
-
-  installed:
-    needs: bindings-package
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-22.04, ubuntu-24.04-arm, macos-26, macos-26-intel, windows-2022]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: "24"
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          name: npm-package
-          path: dist
-      - name: Verify the installed package
-        shell: bash
-        run: |
-          npm install --ignore-scripts --no-audit --no-fund ./dist/*.tgz
-          node --input-type=module -e '
-            import { parse, canonical } from "@nathansan/tlps";
-            const doc = parse("const answer = 42;");
-            if (!canonical(doc).includes("answer")) process.exit(1);
-            doc.close();
-          '

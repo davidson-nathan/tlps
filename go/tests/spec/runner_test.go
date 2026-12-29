@@ -390,10 +390,10 @@ func TestSemanticRecordsCarryAcceptedDiscriminatorStatus(t *testing.T) {
 			valueData, _ = record.data.(map[string]any)
 		}
 	}
-	if schemaData["contract_version"] != discriminatorVersion || schemaData["discriminator_required"] != true || schemaData["discriminator_key"] != "$type" {
+	if schemaData["discriminator_required"] != true || schemaData["discriminator_key"] != "$type" {
 		t.Fatalf("discriminator schema status = %#v", schemaData)
 	}
-	if valueData["contract_version"] != discriminatorVersion || valueData["discriminator_key"] != "$type" || valueData["selected_branch"] != "Strings" {
+	if valueData["discriminator_key"] != "$type" || valueData["selected_branch"] != "Strings" {
 		t.Fatalf("discriminator value status = %#v", valueData)
 	}
 }

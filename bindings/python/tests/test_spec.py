@@ -338,7 +338,6 @@ def _value_json(handle, inline=False, include_declared=True, depth=0):
                 selected_branch=_type_name(info.dynamic_type),
                 union_path=[],
                 discriminator=a.text(info.union_discriminator),
-                contract_version="v0.4.0",
                 discriminator_key=a.text(info.union_discriminator_key),
                 discriminator_position={
                     "line": info.union_discriminator_span.start.line,
@@ -428,7 +427,6 @@ def semantic_records(document):
             a.check(a.type_union_info(handle, C.byref(union)), "union info")
             if union.flags & 1:
                 record.update(
-                    contract_version="v0.4.0",
                     discriminator_required=True,
                     discriminator_key=a.text(union.discriminator_key),
                     branch_labels=[

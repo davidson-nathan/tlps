@@ -774,10 +774,6 @@ static int append_value_json(TextBuffer *buffer,
                                      info.union_discriminator,
                                      &first) ||
                 !append_string_field(buffer,
-                                     "contract_version",
-                                     (Tlps_TextView){"v0.4.0", 6u},
-                                     &first) ||
-                !append_string_field(buffer,
                                      "discriminator_key",
                                      info.union_discriminator_key,
                                      &first) ||
@@ -1313,11 +1309,7 @@ static int append_schema_records(TextBuffer *buffer, const Tlps_Schema *schema)
             }
             if (info.requires_discriminator == TLPS_TRUE)
             {
-                if (!append_string_field(buffer,
-                                         "contract_version",
-                                         (Tlps_TextView){"v0.4.0", 6u},
-                                         &first) ||
-                    !append_bool_field(buffer,
+                if (!append_bool_field(buffer,
                                        "discriminator_required",
                                        TLPS_TRUE,
                                        &first) ||

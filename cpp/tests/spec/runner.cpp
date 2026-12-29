@@ -1080,7 +1080,6 @@ Json ValueSummary(
         AddField(position, "column", JNumber(span.column));
         AddField(position, "offset", JNumber(span.offset));
         AddField(data, "discriminator", JString(value.UnionDiscriminator()));
-        AddField(data, "contract_version", JString("v0.4.0"));
         AddField(data, "discriminator_key", JString("$type"));
         AddField(data, "discriminator_position", std::move(position));
         std::vector<Json> path;
@@ -1275,7 +1274,6 @@ std::vector<SemanticRecord> SemanticRecords(const tlps::Document& document)
             AddField(data, "branches", JArray(branches));
             if (schema->UnionRequiresDiscriminator())
             {
-                AddField(data, "contract_version", JString("v0.4.0"));
                 AddField(data, "discriminator_required", JBool(true));
                 AddField(data, "discriminator_key", JString(schema->DiscriminatorKey()));
                 std::vector<Json> labels;

@@ -89,7 +89,7 @@ int main(void)
     CHECK(test_validation_and_union_work_limits() == 0);
     CHECK(Tlps_Abi_GetInfo(&abi_info) == TLPS_STATUS_OK);
     CHECK(abi_info.abi_version.major == TLPS_ABI_MAJOR);
-    CHECK(abi_info.language_contract.minor == 4u);
+    CHECK(abi_info.language_contract.minor == 3u);
     CHECK(Tlps_Abi_Negotiate(&requested, abi_info.capabilities.bits, &abi_info) == TLPS_STATUS_OK);
     requested.major = 99u;
     CHECK(Tlps_Abi_Negotiate(&requested, 0u, &abi_info) == TLPS_STATUS_VERSION_MISMATCH);

@@ -231,7 +231,6 @@ function valueJSON(value, inline = false, includeDeclared = true, depth = 0, sou
         value.unionPathAt(i),
       );
       result.discriminator = info.unionDiscriminator;
-      result.contract_version = "v0.4.0";
       result.discriminator_key = info.unionDiscriminatorKey;
       const before = new TextEncoder().encode(source).slice(0, Number(info.discriminatorOffset));
       const prefix = new TextDecoder().decode(before);
@@ -286,7 +285,6 @@ function semanticRecords(document) {
       const union = type.unionInfo;
       if (union.requiresDiscriminator)
         Object.assign(data, {
-          contract_version: "v0.4.0",
           discriminator_required: true,
           discriminator_key: union.discriminatorKey,
           branch_labels: info.branches.flatMap(unionLabels),

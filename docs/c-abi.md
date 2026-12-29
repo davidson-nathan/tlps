@@ -6,8 +6,8 @@ the installed headers in `c/include/tlps/`.
 
 ## ABI identity and negotiation
 
-The current ABI version is 1.0. The language contract is `v0.4.0-target`, the
-public baseline is `v0.3.0`, and the canonical format version is `v1`. Query
+The current ABI version is 1.0. The language contract and public baseline are
+`v0.3.0`, and the canonical format version is `v1`. Query
 compatibility at runtime with `Tlps_Abi_GetInfo`, `Tlps_Abi_GetVersion`, or
 `Tlps_Abi_GetCapabilities`. Use `Tlps_Abi_Negotiate` with the ABI version and
 capability bits required by the application. It reports version or capability

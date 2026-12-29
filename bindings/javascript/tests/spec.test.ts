@@ -83,7 +83,6 @@ function valueJSON(value: any, inline = false, includeDeclared = true, depth = 0
       result.selected_branch = typeName(info.dynamicType);
       result.union_path = Array.from({ length: Number(info.unionPathCount) }, (_, i) => value.unionPathAt(i));
       result.discriminator = info.unionDiscriminator;
-      result.contract_version = "v0.4.0";
       result.discriminator_key = info.unionDiscriminatorKey;
       const before = new TextEncoder().encode(source).slice(0, Number(info.discriminatorOffset));
       const lines = new TextDecoder().decode(before).split("\n");
@@ -118,7 +117,7 @@ function semanticRecords(document: any): { kind: string; path: string; data: Rec
       data.branches = info.branches.map(typeDisplay);
       const union = type.unionInfo;
       if (union.requiresDiscriminator) Object.assign(data, {
-        contract_version: "v0.4.0", discriminator_required: true,
+        discriminator_required: true,
         discriminator_key: union.discriminatorKey, branch_labels: info.branches.flatMap(unionLabels),
       });
     }

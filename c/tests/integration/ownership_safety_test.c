@@ -1,3 +1,4 @@
+#include "../../platform.h"
 #include "tlps/abi.h"
 #include "tlps/allocator.h"
 #include "tlps/diagnostic.h"
@@ -6,7 +7,6 @@
 #include "tlps/schema.h"
 #include "tlps/value.h"
 
-#include <stdalign.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -31,7 +31,7 @@ static void *safety_allocate(void *user_data, size_t size, size_t alignment)
     SafetyAllocatorState *state = (SafetyAllocatorState *)user_data;
     void *pointer;
 
-    if (size == 0u || alignment > alignof(max_align_t))
+    if (size == 0u || alignment > TLPS_MAX_ALIGNMENT)
     {
         return NULL;
     }
@@ -54,7 +54,7 @@ static void *safety_reallocate(void *user_data,
     void *replacement;
 
     (void)old_size;
-    if (alignment > alignof(max_align_t))
+    if (alignment > TLPS_MAX_ALIGNMENT)
     {
         return NULL;
     }

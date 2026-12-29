@@ -18,9 +18,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  version:
+  validate-release:
+    name: Validate Release
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     outputs:
+      fallback: ${{ steps.ci.outputs.fallback }}
+      source: ${{ steps.ci.outputs.source }}
       version: ${{ steps.resolve.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -44,17 +51,191 @@ jobs:
             exit 1
           }
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+      - name: Test CI selection rules
+        run: python3 -B scripts/test-release-ci.py
+      - name: Check trusted CI for this commit
+        id: ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/check-release-ci.py
 
-  verify:
-    needs: version
+  fallback-ci:
+    name: Recover Missing CI
+    needs: validate-release
+    if: needs.validate-release.outputs.fallback != 'none'
     uses: ./.github/workflows/ci.yml
     with:
-      version: ${{ needs.version.outputs.version }}
+      native_only: ${{ needs.validate-release.outputs.fallback == 'native' }}
 
-  approve:
+  assemble-packages:
+    name: Assemble Release Packages
+    needs: [validate-release, fallback-ci]
+    if: >-
+      !cancelled() && needs.validate-release.result == 'success' &&
+      (needs.fallback-ci.result == 'success' ||
+       (needs.validate-release.outputs.fallback == 'none' && needs.fallback-ci.result == 'skipped'))
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+
+      - name: Download prebuild artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.validate-release.outputs.source }}
+          pattern: prebuilds-*
+          path: tmp/prebuilds
+
+      - name: Assemble prebuild directories
+        shell: bash
+        run: |
+          for artifact in tmp/prebuilds/prebuilds-*; do
+            target="${artifact##*/prebuilds-}"
+            mkdir -p "build/bindings/javascript/prebuilds/$target"
+            cp "$artifact"/* "build/bindings/javascript/prebuilds/$target/"
+          done
+
+      - name: Set up pnpm and JavaScript dependencies
+        run: |
+          npm install --global pnpm@12.29.0
+          pnpm --dir bindings/javascript install --frozen-lockfile
+          echo "$PWD/bindings/javascript/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Build and test browser WebAssembly
+        shell: bash
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install 4.0.23
+          "$RUNNER_TEMP/emsdk/emsdk" activate 4.0.23
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          pnpm --dir bindings/javascript run build:wasm
+          pnpm --dir bindings/javascript run test:wasm
+
+      - name: Assemble and pack npm package
+        env:
+          TLPS_PACKAGE_VERSION: ${{ needs.validate-release.outputs.version }}
+        run: node tools/package-release.mjs --all
+      - name: Test public package and declarations
+        run: |
+          node build/npm/scripts/validate-prebuilds.mjs
+          make test-bindings-js-package
+
+      - name: Verify packed native artifacts match matrix builds
+        shell: bash
+        run: |
+          archive="$(find dist/npm -maxdepth 1 -name '*.tgz' -print -quit)"
+          test -n "$archive"
+          mkdir -p dist/npm/extracted
+          tar -xzf "$archive" -C dist/npm/extracted
+          for target in linux-x64-gnu linux-arm64-gnu darwin-arm64 darwin-x64 win32-x64; do
+            for file in build/npm/prebuilds/"$target"/*; do
+              relative="${file#build/npm/}"
+              cmp "$file" "dist/npm/extracted/package/$relative"
+            done
+          done
+
+      - name: Record the package checksum
+        working-directory: dist/npm
+        run: |
+          packages=( *.tgz )
+          [[ ${#packages[@]} == 1 && -s "${packages[0]}" ]]
+          sha256sum -- "${packages[0]}" > "${packages[0]}.sha256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: npm-package
+          path: dist/npm/*.tgz*
+          if-no-files-found: error
+
+
+      - name: Package VS Code extensions from verified prebuilds
+        env:
+          VS_CODE_VERSION: ${{ needs.validate-release.outputs.version }}
+        run: |
+          npm ci --prefix editors/vscode
+          for target in linux-x64 linux-arm64 darwin-x64 darwin-arm64 win32-x64; do
+            node editors/vscode/package.mjs --target "$target"
+          done
+          mkdir -p dist/extensions
+          cp dist/vscode/*/*.vsix dist/extensions/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: vscode-vsix-all
+          path: dist/extensions/*.vsix
+          if-no-files-found: error
+
+  verify-installation:
+    name: Verify Installation · ${{ matrix.label }}
+    needs: assemble-packages
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            label: Linux x64
+            target: linux-x64
+          - os: ubuntu-24.04-arm
+            label: Linux ARM64
+            target: linux-arm64
+          - os: macos-26
+            label: macOS ARM64
+            target: darwin-arm64
+          - os: macos-26-intel
+            label: macOS x64
+            target: darwin-x64
+          - os: windows-2022
+            label: Windows x64
+            target: win32-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: npm-package
+          path: dist
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.x"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: vscode-vsix-all
+          path: vsix
+      - name: Verify platform extension and bundled runtime
+        shell: bash
+        run: python source/editors/vscode/scripts/verify-vsix.py vsix/*-${{ matrix.target }}.vsix
+      - name: Verify the installed package
+        shell: bash
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund ./dist/*.tgz
+          node --input-type=module -e '
+            import { parse, canonical } from "@nathansan/tlps";
+            const doc = parse("const answer = 42;");
+            if (!canonical(doc).includes("answer")) process.exit(1);
+            doc.close();
+          '
+
+  approve-release:
+    name: Approve Release
     if: github.event_name != 'workflow_dispatch'
-    needs: verify
+    needs: verify-installation
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     environment:
       name: release-approval
       deployment: false
@@ -62,11 +243,14 @@ jobs:
     steps:
       - run: echo "Approved $GITHUB_REF_NAME"
 
-  release:
-    needs: approve
+  publish-github:
+    name: Publish GitHub Release
+    needs: [approve-release, validate-release]
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -98,14 +282,15 @@ jobs:
           path: dist
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.validate-release.outputs.source }}
           pattern: release-sdk-*
           path: dist
           merge-multiple: true
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          pattern: vscode-vsix-*
+          name: vscode-vsix-all
           path: dist
-          merge-multiple: true
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version: '1.21'
@@ -164,12 +349,14 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then args+=(--prerelease); fi
           gh release create "$GITHUB_REF_NAME" --verify-tag --notes-file ../release-notes.md "${args[@]}" ./*.tgz ./*.tar.gz "${vsix[@]}" SHA256SUMS
 
-  npm:
-    needs: release
+  publish-npm:
+    name: Publish npm
+    needs: publish-github
     environment:
       name: npm
       deployment: false
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: read
       id-token: write
@@ -201,13 +388,15 @@ jobs:
           fi
           npm publish "./$package" --access public --provenance --ignore-scripts --tag "$channel"
 
-  vscode:
+  publish-vscode:
+    name: Publish VS Code Marketplace
     if: github.event_name != 'workflow_dispatch' && !contains(github.ref_name, '-')
-    needs: release
+    needs: publish-github
     environment:
       name: vscode-marketplace
       deployment: false
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: read
       id-token: write
@@ -221,9 +410,8 @@ jobs:
           package-manager-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          pattern: vscode-vsix-*
+          name: vscode-vsix-all
           path: dist
-          merge-multiple: true
       - name: Publish verified VSIX packages with Marketplace trusted publishing
         working-directory: dist
         run: |

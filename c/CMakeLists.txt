@@ -300,6 +300,9 @@ add_test(NAME tlps_abi COMMAND tlps_integration_abi_test)
 add_test(NAME tlps_public_api COMMAND tlps_integration_public_api_test)
 add_test(NAME tlps_api_views COMMAND tlps_integration_api_views_test)
 add_test(NAME tlps_encoding COMMAND tlps_integration_encoding_test)
+set_tests_properties(tlps_encoding PROPERTIES
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    ENVIRONMENT "TLPS_FIXTURE_ROOT=${CMAKE_CURRENT_SOURCE_DIR}/../tests/fixtures/spec/canonical")
 add_test(NAME tlps_memory_safety COMMAND tlps_integration_memory_safety_test)
 
 add_executable(tlps_c_example examples/basic.c)

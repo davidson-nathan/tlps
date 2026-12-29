@@ -31,7 +31,7 @@ static int test_version_and_capabilities(void)
     CHECK(info.abi_version.major == TLPS_ABI_MAJOR);
     CHECK(info.abi_version.minor == TLPS_ABI_MINOR);
     CHECK(info.language_contract.major == 0u);
-    CHECK(info.language_contract.minor == 4u);
+    CHECK(info.language_contract.minor == 3u);
     CHECK(info.public_baseline.major == 0u);
     CHECK(info.public_baseline.minor == 3u);
     CHECK(info.canonical_format.major == 1u);

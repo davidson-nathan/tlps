@@ -122,6 +122,3 @@ decoding. Other constants remain accessible by name.
 From a repository checkout, run `make build` to build the language
 implementations. To build just the command-line tool, run `make build-cli`.
 The executable is written to `bin/tlps` by default.
-
-The public language baseline is v0.3.0. The specification also identifies the
-object-union discriminator behavior targeted for v0.4.0.

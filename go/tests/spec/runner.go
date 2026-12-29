@@ -29,7 +29,6 @@ const (
 
 const (
 	semanticVersion       = "v0.3.0"
-	discriminatorVersion  = "v0.4.0"
 	expectedValuesSuffix  = ".expected.values"
 	expectedOutputSuffix  = ".expected.output"
 	expectedErrorSuffix   = ".expected.error"
@@ -505,7 +504,6 @@ func appendSchemaRecords(records *[]semanticRecord, declaration *tlps.Declaratio
 				"identity": typ.Identity(),
 			}
 			if typ.RequiresDiscriminator() {
-				data["contract_version"] = discriminatorVersion
 				data["discriminator_required"] = true
 				data["discriminator_key"] = typ.DiscriminatorKey()
 				data["branch_labels"] = discriminatorLabels(typ)
@@ -764,7 +762,6 @@ func addValueMetadata(data map[string]any, value *tlps.Value) {
 	}
 	if discriminator := value.UnionDiscriminator(); discriminator != "" {
 		data["discriminator"] = discriminator
-		data["contract_version"] = discriminatorVersion
 		data["discriminator_key"] = "$type"
 		data["discriminator_position"] = positionData(value.UnionDiscriminatorPosition())
 		data["selected_branch"] = selectedBranch(value)

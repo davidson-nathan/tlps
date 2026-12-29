@@ -1,7 +1,6 @@
 #include "internal.h"
 
 #include <limits.h>
-#include <stdalign.h>
 #include <stdint.h>
 #include <stdlib.h>
 
@@ -24,7 +23,7 @@ static void *test_allocate(void *user_data, size_t size, size_t alignment)
         return NULL;
     }
     ++state->allocation_calls;
-    if (alignment > alignof(max_align_t))
+    if (alignment > TLPS_MAX_ALIGNMENT)
     {
         return NULL;
     }
@@ -46,7 +45,7 @@ static void *test_reallocate(void *user_data,
     void *replacement;
 
     (void)old_size;
-    if (alignment > alignof(max_align_t) ||
+    if (alignment > TLPS_MAX_ALIGNMENT ||
         state->allocation_calls >= state->fail_after)
     {
         ++state->allocation_calls;
@@ -116,11 +115,30 @@ int main(void)
     Tlps_Context *context = NULL;
     Tlps_ContextOptions options;
     size_t value;
+    const Tlps_Allocator *default_allocator = Tlps_Allocator_Default();
+    const size_t over_alignment = TLPS_MAX_ALIGNMENT * 4u;
+    unsigned char *aligned;
+
+    aligned = (unsigned char *)default_allocator->allocate(
+        default_allocator->user_data, 16u, over_alignment);
+    CHECK(aligned != NULL && (uintptr_t)aligned % over_alignment == 0u);
+    aligned[0] = 42u;
+    aligned = (unsigned char *)default_allocator->reallocate(
+        default_allocator->user_data, aligned, 16u, 32u, over_alignment);
+    CHECK(aligned != NULL && (uintptr_t)aligned % over_alignment == 0u);
+    CHECK(aligned[0] == 42u);
+    CHECK(default_allocator->reallocate(default_allocator->user_data,
+                                        aligned, 32u, 0u, over_alignment) == NULL);
+    aligned = (unsigned char *)default_allocator->allocate(
+        default_allocator->user_data, 16u, over_alignment);
+    CHECK(aligned != NULL);
+    default_allocator->deallocate(default_allocator->user_data,
+                                  aligned, 16u, over_alignment);
 
     CHECK(tlps_size_add(SIZE_MAX, 1u, &value) == TLPS_STATUS_OVERFLOW);
     CHECK(tlps_size_mul(SIZE_MAX, 2u, &value) == TLPS_STATUS_OVERFLOW);
-    CHECK(tlps_align_up(SIZE_MAX, alignof(max_align_t), &value) ==
-          (SIZE_MAX % alignof(max_align_t) == 0u ? TLPS_STATUS_OK
+    CHECK(tlps_align_up(SIZE_MAX, TLPS_MAX_ALIGNMENT, &value) ==
+          (SIZE_MAX % TLPS_MAX_ALIGNMENT == 0u ? TLPS_STATUS_OK
                                                  : TLPS_STATUS_OVERFLOW));
     CHECK(Tlps_Allocator_Validate(&allocator) == TLPS_STATUS_OK);
     CHECK(tlps_arena_init(&arena, &allocator) == TLPS_STATUS_OK);
@@ -129,10 +147,10 @@ int main(void)
     CHECK(state.allocation_calls == 0u);
     CHECK(tlps_arena_alloc(&arena,
                            sizeof(uint64_t),
-                           alignof(max_align_t),
+                           TLPS_MAX_ALIGNMENT,
                            &pointer) == TLPS_STATUS_OK);
     CHECK(pointer != NULL);
-    CHECK(((uintptr_t)pointer % alignof(max_align_t)) == 0u);
+    CHECK(((uintptr_t)pointer % TLPS_MAX_ALIGNMENT) == 0u);
     tlps_arena_destroy(&arena);
     CHECK(state.outstanding == 0u);
 

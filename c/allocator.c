@@ -1,14 +1,30 @@
 #include "internal.h"
 
 #include <limits.h>
-#include <stdalign.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#if defined(_WIN32)
+#include <malloc.h>
+#endif
+
+static void default_free(void *pointer, size_t alignment)
+{
+#if defined(_WIN32)
+    if (alignment > TLPS_MAX_ALIGNMENT)
+    {
+        _aligned_free(pointer);
+        return;
+    }
+#else
+    (void)alignment;
+#endif
+    free(pointer);
+}
 
 static size_t normalize_alignment(size_t alignment)
 {
-    size_t minimum = alignof(void *);
+    size_t minimum = TLPS_ALIGNOF(void *);
 
     if (alignment == 0u)
     {
@@ -40,7 +56,7 @@ static void *default_allocate(void *user_data, size_t size, size_t alignment)
     {
         return NULL;
     }
-    if (normalized <= alignof(max_align_t))
+    if (normalized <= TLPS_MAX_ALIGNMENT)
     {
         return malloc(size);
     }
@@ -48,7 +64,11 @@ static void *default_allocate(void *user_data, size_t size, size_t alignment)
     {
         return NULL;
     }
+#if defined(_WIN32)
+    return _aligned_malloc(rounded, normalized);
+#else
     return aligned_alloc(normalized, rounded);
+#endif
 }
 
 static void *default_reallocate(void *user_data,
@@ -64,7 +84,7 @@ static void *default_reallocate(void *user_data,
     (void)user_data;
     if (new_size == 0u)
     {
-        free(pointer);
+        default_free(pointer, alignment);
         return NULL;
     }
     normalized = normalize_alignment(alignment);
@@ -72,7 +92,7 @@ static void *default_reallocate(void *user_data,
     {
         return NULL;
     }
-    if (normalized <= alignof(max_align_t))
+    if (normalized <= TLPS_MAX_ALIGNMENT)
     {
         return realloc(pointer, new_size);
     }
@@ -86,7 +106,7 @@ static void *default_reallocate(void *user_data,
     {
         memcpy(replacement, pointer, copy_size);
     }
-    free(pointer);
+    default_free(pointer, normalized);
     return replacement;
 }
 
@@ -97,8 +117,7 @@ static void default_deallocate(void *user_data,
 {
     (void)user_data;
     (void)size;
-    (void)alignment;
-    free(pointer);
+    default_free(pointer, alignment);
 }
 
 static const Tlps_Allocator default_allocator = {
@@ -113,7 +132,7 @@ static Tlps_AllocationHeader *owned_allocations;
 
 size_t tlps_default_alignment(void)
 {
-    return alignof(max_align_t);
+    return TLPS_MAX_ALIGNMENT;
 }
 
 Tlps_Status tlps_size_add(size_t left, size_t right, size_t *out_value)

@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "platform.h"
 
 #include "tlps/allocator.h"
 #include "tlps/diagnostic.h"

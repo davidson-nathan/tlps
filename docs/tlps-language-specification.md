@@ -1,3 +1,8 @@
+---
+specification: TLPS
+version: "0.3.0"
+---
+
 # TLPS Language Specification
 
 ## Status and scope
@@ -7,10 +12,6 @@ defines source encoding, lexical tokens, grammar, declaration order, values,
 types, validation, diagnostics, canonical encoding, and resource limits. TLPS
 is a data format. It does not contain executable expressions, functions,
 imports, or a runtime.
-
-The public baseline is TLPS v0.3.0. The object-union discriminator rules
-described here are targeted for v0.4.0. Existing v0.3.0 documents remain valid.
-A v0.3.0 implementation may reject discriminator metadata.
 
 The grammar and semantic rules in this document are normative.
 

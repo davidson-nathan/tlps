@@ -2,8 +2,7 @@
 
 The `tlps` crate is an independent, standard-library-only Rust implementation.
 It does not link to or call the C, C++, or Go implementations, and it forbids
-unsafe code. The conformance target is the shared TLPS v0.3.0 baseline plus
-the v0.4.0 object-union discriminator cases explicitly marked in the shared
+unsafe code. The conformance target is the shared TLPS specification and
 fixtures. The normative grammar and semantics are in
 [`docs/tlps-language-specification.md`](../docs/tlps-language-specification.md).
 

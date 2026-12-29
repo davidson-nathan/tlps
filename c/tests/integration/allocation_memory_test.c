@@ -1,7 +1,6 @@
 #include "internal.h"
 
 #include <limits.h>
-#include <stdalign.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,7 +17,7 @@ static void *memory_allocate(void *user_data, size_t size, size_t alignment)
     MemoryAllocatorState *state = (MemoryAllocatorState *)user_data;
     void *pointer;
 
-    if (state->calls >= state->fail_after || alignment > alignof(max_align_t))
+    if (state->calls >= state->fail_after || alignment > TLPS_MAX_ALIGNMENT)
     {
         ++state->calls;
         return NULL;
@@ -41,7 +40,7 @@ static void *memory_reallocate(void *user_data,
     MemoryAllocatorState *state = (MemoryAllocatorState *)user_data;
 
     (void)old_size;
-    if (state->calls >= state->fail_after || alignment > alignof(max_align_t))
+    if (state->calls >= state->fail_after || alignment > TLPS_MAX_ALIGNMENT)
     {
         ++state->calls;
         return NULL;
@@ -222,10 +221,10 @@ int main(void)
     CHECK(tlps_arena_init(&arena, NULL) == TLPS_STATUS_OK);
     CHECK(tlps_arena_alloc(&arena,
                            32u,
-                           alignof(max_align_t),
+                           TLPS_MAX_ALIGNMENT,
                            &pointer) == TLPS_STATUS_OK);
     CHECK(pointer != NULL);
-    CHECK(((uintptr_t)pointer % alignof(max_align_t)) == 0u);
+    CHECK(((uintptr_t)pointer % TLPS_MAX_ALIGNMENT) == 0u);
     tlps_dealloc_raw(NULL, NULL, 0u, 0u);
     tlps_arena_destroy(&arena);
     return 0;

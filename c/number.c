@@ -1,6 +1,9 @@
 #if !defined(_WIN32) && !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
 #endif
+#if defined(__APPLE__) && !defined(_DARWIN_C_SOURCE)
+#define _DARWIN_C_SOURCE
+#endif
 
 #include "internal.h"
 #include "number.h"
@@ -14,6 +17,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#if defined(__APPLE__)
+#include <xlocale.h>
+#endif
 
 typedef struct NumberLexemeInfo
 {
@@ -1727,7 +1733,7 @@ static Tlps_Status canonical_output_size(const NumberParts *parts,
     Tlps_Bool plain;
     int64_t point = 0;
     size_t size = parts->negative == TLPS_TRUE ? 1u : 0u;
-    size_t extra;
+    size_t extra = 0u;
     Tlps_Status status;
 
     if (parts->length == 1u && parts->digits[0] == '0')
