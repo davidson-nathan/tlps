@@ -2,6 +2,26 @@
 
 Release notes for TLPS are listed in reverse chronological order.
 
+## [0.3.0] (2026-12-29)
+
+### Added
+- Add typed schemas, enums, unions, defaults, and document APIs.
+- Add native C, C++, and Rust implementations.
+- Add Python and JavaScript/TypeScript bindings.
+- Add WebAssembly support for browsers and Web Workers.
+- Add CLI querying, formatting, and JSON/TLPS output.
+- Add VS Code language tooling and document management commands.
+- Add structured diagnostics, resource limits, and shared conformance fixtures.
+
+### Changed
+- Move the Go module to `github.com/davidson-nathan/tlps/go`.
+- Decode the complete root by default and use explicit named/default decoding.
+- Replace the legacy return selector with `default`.
+- Expand release packaging and artifact validation.
+
+### Fixed
+- Align diagnostic spans, numeric validation, and union handling across implementations.
+
 ## [0.2.2] (2026-07-09)
 
 ### Added
