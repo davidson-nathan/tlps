@@ -1,11 +1,6 @@
 name: CI
 
 on:
-  workflow_call:
-    inputs:
-      native_only:
-        type: boolean
-        default: false
   push:
     branches: [main, develop]
   pull_request:
@@ -21,7 +16,6 @@ permissions:
 jobs:
   quality:
     name: Code Quality & Core Tests
-    if: inputs.native_only != true
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -195,6 +189,7 @@ jobs:
           name: prebuilds-${{ matrix.target }}
           path: build/bindings/javascript/prebuilds/${{ matrix.target }}
           if-no-files-found: error
+          overwrite: true
           retention-days: 30
 
       - name: Install C and C++ SDK
@@ -214,6 +209,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: release-sdk-${{ matrix.target }}
+          overwrite: true
           retention-days: 30
           path: tlps-sdk-*.tar.gz
           if-no-files-found: error

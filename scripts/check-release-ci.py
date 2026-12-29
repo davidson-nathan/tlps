@@ -1,4 +1,4 @@
-"""Select a successful main push for this exact commit, or request local CI."""
+"""Require successful main-branch CI for the exact release commit."""
 
 import json
 import os
@@ -26,45 +26,40 @@ def select(sha):
         if attempt < 3:
             time.sleep(10)
     if not runs:
-        return "full", None
+        raise SystemExit(f"No main push CI for {sha}. Run CI on main before retrying.")
 
     run = runs[0]
     run_id = run["id"]
-    print(f"Checking CI run {run_id} for {sha}", flush=True)
-    deadline = time.monotonic() + 3000
+    url = run["html_url"]
+    print(f"Checking {url} for {sha}", flush=True)
+    deadline = time.monotonic() + 180 * 60
     while run["status"] != "completed":
         if time.monotonic() >= deadline:
-            raise SystemExit("CI still pending after 50 minutes. Retry after it completes.")
-        time.sleep(20)
+            raise SystemExit(f"{url} still pending after 3 hours. Retry after it completes.")
+        time.sleep(60)
         run = api(f"runs/{run_id}")
 
     if (run["head_sha"], run["event"], run["head_branch"]) != (sha, "push", "main"):
         raise SystemExit("Unexpected CI run identity")
-    if run["conclusion"] == "cancelled":
-        return "full", None
     if run["conclusion"] != "success":
-        raise SystemExit(f"CI run {run_id} ended with {run['conclusion']}")
+        raise SystemExit(f"{url} ended with {run['conclusion']}. Rerun CI before retrying.")
 
     jobs = api(f"runs/{run_id}/jobs?per_page=100")["jobs"]
-    passed = {job["name"].split(" / ")[0] for job in jobs if job["conclusion"] == "success"}
+    passed = {job["name"] for job in jobs if job["conclusion"] == "success"}
     if missing := REQUIRED - passed:
-        print("Missing successful checks:", sorted(missing))
-        return "full", None
+        raise SystemExit(f"{url} missing successful checks {sorted(missing)}. Rerun CI.")
 
     artifacts = api(f"runs/{run_id}/artifacts?per_page=100")["artifacts"]
     available = {item["name"] for item in artifacts if not item["expired"]}
     targets = ("linux-x64-gnu", "linux-arm64-gnu", "darwin-x64", "darwin-arm64", "win32-x64")
     required = {prefix + target for prefix in ("prebuilds-", "release-sdk-") for target in targets}
-    if required - available:
-        print("Rebuilding native artifacts:", sorted(required - available))
-        return "native", None
-    return "none", run_id
+    if missing := required - available:
+        raise SystemExit(f"{url} missing or expired artifacts {sorted(missing)}. Rerun all CI jobs.")
+    return run_id
 
 
 if __name__ == "__main__":
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    fallback, source = select(sha)
-    print(f"CI fallback: {fallback}")
+    source = select(sha)
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-        print(f"fallback={fallback}", file=output)
-        print(f"source={source or os.environ['GITHUB_RUN_ID']}", file=output)
+        print(f"source={source}", file=output)
