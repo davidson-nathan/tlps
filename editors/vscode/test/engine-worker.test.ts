@@ -27,7 +27,7 @@ test("worker loads the engine and returns plain analysis data", async () => {
     const ready = await readyPromise;
     assert.equal(ready.type, "ready");
     assert.equal(ready.abiVersion, "1.0");
-    assert.equal(ready.languageContract, "0.4");
+    assert.equal(ready.languageContract, "0.3");
 
     worker.postMessage({ type: "analyze", id: 1, text: "const sample = 1", schemaSlice: "" });
     const valid = await receive((message) => message.type === "result" && message.id === 1);

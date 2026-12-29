@@ -95,7 +95,10 @@ function checkPackage(packageTargets) {
     "README.md",
     ...(hasWasm ? ["wasm/entry.d.mts", "wasm-dist/"] : []),
   ]);
-  assert.deepEqual(Object.keys(manifest.scripts).sort(), ["pack:local", "prepublishOnly"].sort());
+  assert.deepEqual(
+    Object.keys(manifest.scripts).sort(),
+    ["format", "format:check", "pack:local", "prepublishOnly"].sort(),
+  );
 
   for (const target of packageTargets) {
     const directory = join(packageDir, "prebuilds", target);

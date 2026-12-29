@@ -62,7 +62,7 @@ function makeSession(clock = new FakeClock(), workers: FakeWorker[] = []) {
     () => clock.time,
     clock.timing,
   );
-  workers[0].send({ type: "ready", abiVersion: "1.0", languageContract: "0.4" });
+  workers[0].send({ type: "ready", abiVersion: "1.0", languageContract: "0.3" });
   return { session, clock, workers };
 }
 

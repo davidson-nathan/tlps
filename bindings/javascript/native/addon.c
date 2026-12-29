@@ -480,7 +480,7 @@ static napi_value parse_document(napi_env env, napi_callback_info info)
     if (argc == 2u)
     {
         napi_value limits_object;
-        napi_valuetype options_type, limits_type;
+        napi_valuetype options_type, limits_type = napi_undefined;
         bool has_context = false;
         if (napi_typeof(env, argv[1], &options_type) != napi_ok)
         {
