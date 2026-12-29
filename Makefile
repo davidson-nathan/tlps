@@ -345,6 +345,7 @@ test-javascript-local: test-bindings-js test-bindings-js-native typecheck-bindin
 
 .PHONY: ci
 ci:
+	pnpm --dir bindings/javascript run format:check
 	$(MAKE) build
 	$(MAKE) vet
 	bash scripts/ci-check.sh

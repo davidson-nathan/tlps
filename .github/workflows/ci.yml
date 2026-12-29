@@ -10,9 +10,9 @@ on:
         required: true
         type: string
   push:
-    branches: [ main, develop ]
+    branches: [main, develop]
   pull_request:
-    branches: [ main, develop ]
+    branches: [main, develop]
 
 permissions:
   contents: read
@@ -28,7 +28,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
-          go-version: '1.21'
+          go-version: "1.21"
           cache: true
           cache-dependency-path: |
             go.mod
@@ -69,7 +69,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
-          go-version: '1.21'
+          go-version: "1.21"
           cache: true
           cache-dependency-path: |
             go.mod
@@ -93,7 +93,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
-          go-version: '1.21'
+          go-version: "1.21"
           cache: true
           cache-dependency-path: |
             go.mod
@@ -281,10 +281,21 @@ jobs:
             cp "$artifact"/* "build/bindings/javascript/prebuilds/$target/"
           done
 
-      - name: Set up pinned TypeScript compiler
+      - name: Set up pnpm and JavaScript dependencies
         run: |
-          npm install --prefix tmp/typescript --ignore-scripts --no-save --no-package-lock --no-audit --no-fund typescript@5.8.3
-          echo "$PWD/tmp/typescript/node_modules/.bin" >> "$GITHUB_PATH"
+          npm install --global pnpm@12.29.0
+          pnpm --dir bindings/javascript install --frozen-lockfile
+          echo "$PWD/bindings/javascript/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Build and test browser WebAssembly
+        shell: bash
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install 4.0.23
+          "$RUNNER_TEMP/emsdk/emsdk" activate 4.0.23
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          pnpm --dir bindings/javascript run build:wasm
+          pnpm --dir bindings/javascript run test:wasm
 
       - name: Assemble and pack npm package
         env:
@@ -333,7 +344,7 @@ jobs:
     steps:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version: '24'
+          node-version: "24"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: npm-package

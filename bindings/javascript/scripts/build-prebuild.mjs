@@ -67,23 +67,30 @@ export function verifyMacPrebuild(directory, arch) {
     }
   }
   const dependencies = inspect("otool", ["-L", addon]);
-  const libraryId = inspect("otool", ["-D", library]).split("\n").slice(1).map(line => line.trim());
+  const libraryId = inspect("otool", ["-D", library])
+    .split("\n")
+    .slice(1)
+    .map((line) => line.trim());
   const commands = inspect("otool", ["-l", addon]);
-  if (!dependencies.includes("@rpath/libtlps_c.1.dylib ") ||
-      !libraryId.includes("@rpath/libtlps_c.1.dylib") ||
-      !/cmd LC_RPATH[\s\S]*?path @loader_path \(offset/.test(commands)) {
+  if (
+    !dependencies.includes("@rpath/libtlps_c.1.dylib ") ||
+    !libraryId.includes("@rpath/libtlps_c.1.dylib") ||
+    !/cmd LC_RPATH[\s\S]*?path @loader_path \(offset/.test(commands)
+  ) {
     throw new Error("macOS prebuild must use the bundled @rpath dylib and @loader_path");
   }
 }
 
 export async function main() {
-  const linuxABI = process.platform === "linux"
-    && !process.report?.getReport?.().header?.glibcVersionRuntime
-    ? "musl"
-    : "gnu";
+  const linuxABI =
+    process.platform === "linux" && !process.report?.getReport?.().header?.glibcVersionRuntime
+      ? "musl"
+      : "gnu";
   const key = targetKey(process.platform, process.arch, linuxABI);
   if (!supportedTargets.includes(key)) {
-    throw new Error(`Unsupported prebuild target ${key}; supported targets: ${supportedTargets.join(", ")}`);
+    throw new Error(
+      `Unsupported prebuild target ${key}; supported targets: ${supportedTargets.join(", ")}`,
+    );
   }
 
   const paths = discoverNodePaths(process.execPath, process.platform);
@@ -97,8 +104,10 @@ export async function main() {
   mkdirSync(stagedDir, { recursive: true });
 
   const configureArgs = [
-    "-S", join(packageDir, "native"),
-    "-B", buildDir,
+    "-S",
+    join(packageDir, "native"),
+    "-B",
+    buildDir,
     "-DCMAKE_BUILD_TYPE=Release",
     "-DTLPS_BUILD_SHARED=ON",
     `-DTLPS_PREBUILD_DIR=${stagedDir}`,
@@ -107,7 +116,10 @@ export async function main() {
   if (paths.importLibrary) configureArgs.push(`-DNODE_IMPORT_LIBRARY=${paths.importLibrary}`);
   if (process.platform === "darwin") {
     const architecture = { x64: "x86_64", arm64: "arm64" }[process.arch];
-    configureArgs.push("-DCMAKE_OSX_DEPLOYMENT_TARGET=13.5", `-DCMAKE_OSX_ARCHITECTURES=${architecture}`);
+    configureArgs.push(
+      "-DCMAKE_OSX_DEPLOYMENT_TARGET=13.5",
+      `-DCMAKE_OSX_ARCHITECTURES=${architecture}`,
+    );
   }
 
   run("cmake", configureArgs);
@@ -121,7 +133,9 @@ export async function main() {
   const files = readdirSync(stagedDir).sort();
   const expected = ["tlps_napi.node", expectedLibrary].sort();
   if (JSON.stringify(files) !== JSON.stringify(expected)) {
-    throw new Error(`Expected exactly ${expected.join(" and ")} in ${stagedDir}, found ${files.join(", ")}`);
+    throw new Error(
+      `Expected exactly ${expected.join(" and ")} in ${stagedDir}, found ${files.join(", ")}`,
+    );
   }
 
   if (process.platform === "darwin") {
@@ -131,12 +145,17 @@ export async function main() {
       run("codesign", ["--verify", "--strict", join(stagedDir, name)]);
     }
   }
-  run(process.execPath, ["--input-type=module", "-e", `
+  run(process.execPath, [
+    "--input-type=module",
+    "-e",
+    `
     import { createRequire } from "node:module";
     const addon = createRequire(import.meta.url)(process.argv[1]);
     const version = addon.abiGetInfo()?.abiVersion;
     if (version?.major !== 1 || version?.minor !== 0) throw new Error("Unexpected TLPS ABI version");
-  `, join(stagedDir, "tlps_napi.node")]);
+  `,
+    join(stagedDir, "tlps_napi.node"),
+  ]);
   if (process.platform === "darwin") verifyMacPrebuild(stagedDir, process.arch);
   preservePath(prebuildDir);
   mkdirSync(dirname(prebuildDir), { recursive: true });

@@ -22,10 +22,10 @@ links the shared C ABI library at build time. Negotiate the ABI at runtime with
 
 ## Packages
 
-| Package | Directory | Name and version | Runtime |
-|---|---|---|---|
-| Python | [`python/`](python/) | `tlps` 0.3.0 | Python 3.9+, standard library `ctypes` |
-| JavaScript and TypeScript | [`javascript/`](javascript/) | `@nathansan/tlps` 0.3.0 | Node.js 24+ with Node-API, ESM runtime and TypeScript declarations/codecs |
+| Package                   | Directory                    | Name and version        | Runtime                                                                                              |
+| ------------------------- | ---------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------- |
+| Python                    | [`python/`](python/)         | `tlps` 0.3.0            | Python 3.9+, standard library `ctypes`                                                               |
+| JavaScript and TypeScript | [`javascript/`](javascript/) | `@nathansan/tlps` 0.3.0 | Node.js, Bun, Deno with Node-API, or browser/Web Worker Wasm; ESM and TypeScript declarations/codecs |
 
 - **Python** (`python/tlps/`): `Context` and `Document` with context managers,
   `Document.to_python()`, exact `Number` values, and `decode(value, type)` for
@@ -36,7 +36,10 @@ links the shared C ABI library at build time. Negotiate the ABI at runtime with
   `Document`, `Value`, `Schema`, `TlpsNumber`, structured diagnostic errors,
   the `t` codec namespace, `decodeTyped`, and type guards. Prebuilt addons
   target `linux-x64-gnu`, `linux-arm64-gnu`, `darwin-arm64`, `darwin-x64`, and `win32-x64`; musl
-  Linux is unsupported. The Node-API addon lives in `javascript/native/`.
+  Linux is unsupported for the native backend. The browser backend uses
+  WebAssembly. See the [JavaScript guide](javascript/README.md) for
+  initialization and Deno permissions. The Node-API addon lives in
+  `javascript/native/`.
 
 ## Editor integration
 

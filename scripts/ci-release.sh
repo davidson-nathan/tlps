@@ -60,7 +60,10 @@ native_consumer() {
 	cmake -S cpp -B "$run/build-cpp" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
 	cmake --build "$run/build-cpp" --config Release --target tlps_cpp
 	cmake --install "$run/build-cpp" --config Release --prefix "$run/sdk"
-	local archive="$run/packages/tlps-sdk-$(uname -s)-$(uname -m).tar.gz"
+	local system_name machine_name archive
+	system_name=$(uname -s)
+	machine_name=$(uname -m)
+	archive="$run/packages/tlps-sdk-$system_name-$machine_name.tar.gz"
 	tar -czf "$archive" -C "$run/sdk" .
 	checksum "$archive"
 	mkdir "$run/extracted"

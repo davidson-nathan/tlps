@@ -70,13 +70,21 @@ test("prebuild staging succeeds on consecutive builds", () => {
   const script = fileURLToPath(new URL("../scripts/build-prebuild.mjs", import.meta.url));
   const packageDir = fileURLToPath(new URL("..", import.meta.url));
   const target = targetKey(process.platform, process.arch);
-  const library = process.platform === "linux" ? "libtlps_c.so.1"
-    : process.platform === "darwin" ? "libtlps_c.1.dylib" : "tlps_c.dll";
+  const library =
+    process.platform === "linux"
+      ? "libtlps_c.so.1"
+      : process.platform === "darwin"
+        ? "libtlps_c.1.dylib"
+        : "tlps_c.dll";
 
   for (let run = 0; run < 2; run++) {
     const result = spawnSync(process.execPath, [script], { cwd: packageDir, encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr);
-    assert.deepEqual(readdirSync(new URL(`../../../build/bindings/javascript/prebuilds/${target}`, import.meta.url)).sort(),
-      [library, "tlps_napi.node"].sort());
+    assert.deepEqual(
+      readdirSync(
+        new URL(`../../../build/bindings/javascript/prebuilds/${target}`, import.meta.url),
+      ).sort(),
+      [library, "tlps_napi.node"].sort(),
+    );
   }
 });

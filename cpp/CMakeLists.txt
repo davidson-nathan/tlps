@@ -188,3 +188,26 @@ add_tlps_cpp_spec_test(tlps_cpp_spec_valid valid)
 add_tlps_cpp_spec_test(tlps_cpp_spec_invalid invalid)
 add_tlps_cpp_spec_test(tlps_cpp_spec_canonical canonical)
 add_tlps_cpp_spec_test(tlps_cpp_spec_limits limits)
+
+# These test executables use assert for their checks, including in Release builds.
+foreach(test_target IN ITEMS
+    tlps_cpp_integration_public_api
+    tlps_cpp_integration_seed_corpus
+    tlps_cpp_unit_result
+    tlps_cpp_unit_diagnostic
+    tlps_cpp_unit_budget
+    tlps_cpp_unit_number
+    tlps_cpp_unit_document
+    tlps_cpp_unit_lexer
+    tlps_cpp_unit_source
+    tlps_cpp_unit_cst
+    tlps_cpp_unit_ast
+    tlps_cpp_unit_resolver
+    tlps_cpp_unit_convert
+    tlps_cpp_spec_runner)
+    if(MSVC)
+        target_compile_options(${test_target} PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(${test_target} PRIVATE -UNDEBUG)
+    endif()
+endforeach()

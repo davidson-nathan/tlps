@@ -1,9 +1,16 @@
 {
   "name": "@nathansan/tlps",
-  "repository": { "type": "git", "url": "git+https://github.com/davidson-nathan/tlps.git", "directory": "bindings/javascript" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/davidson-nathan/tlps.git",
+    "directory": "bindings/javascript"
+  },
   "homepage": "https://github.com/davidson-nathan/tlps#readme",
-  "bugs": { "url": "https://github.com/davidson-nathan/tlps/issues" },
+  "bugs": {
+    "url": "https://github.com/davidson-nathan/tlps/issues"
+  },
   "version": "0.3.0",
+  "packageManager": "pnpm@12.29.0",
   "type": "module",
   "license": "Apache-2.0",
   "engines": {
@@ -11,8 +18,16 @@
   },
   "exports": {
     ".": {
+      "browser": {
+        "types": "./wasm/entry.d.mts",
+        "default": "./wasm-dist/index.mjs"
+      },
       "types": "./src/index.d.mts",
       "default": "./src/index.mjs"
+    },
+    "./wasm": {
+      "types": "./wasm/entry.d.mts",
+      "default": "./wasm-dist/index.mjs"
     }
   },
   "types": "./src/index.d.mts",
@@ -21,13 +36,26 @@
     "prebuilds",
     "scripts/validate-prebuilds.mjs",
     "LICENSE",
-    "README.md"
+    "README.md",
+    "wasm/entry.d.mts",
+    "wasm-dist/"
   ],
   "publishConfig": {
     "access": "public"
   },
   "scripts": {
     "prepublishOnly": "node scripts/validate-prebuilds.mjs",
-    "pack:local": "npm pack"
+    "pack:local": "pnpm pack",
+    "build:wasm": "node scripts/build-wasm.mjs",
+    "format": "prettier --write \"**/*.{mjs,mts,json,md,html}\"",
+    "format:check": "prettier --check \"**/*.{mjs,mts,json,md,html}\"",
+    "test:wasm": "node --test tests/wasm.test.mjs tests/browser-resolution.test.mjs && tsc --noEmit --strict --target es2022 --module nodenext --moduleResolution nodenext --lib es2022,esnext.disposable,dom tests/wasm-types.test.mts && tsc --noEmit --strict --target es2022 --module nodenext --moduleResolution nodenext --customConditions browser --lib es2022,esnext.disposable,dom tests/wasm-types.test.mts && node --conditions=browser tests/browser-root.mjs && node scripts/test-wasm-spec.mjs"
+  },
+  "devDependencies": {
+    "@emnapi/runtime": "1.11.3",
+    "emnapi": "1.11.3",
+    "esbuild": "0.25.12",
+    "prettier": "3.10.3",
+    "typescript": "5.8.3"
   }
 }

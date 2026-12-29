@@ -1,6 +1,9 @@
 export class TlpsNumber {
   constructor(lexeme) {
-    if (typeof lexeme !== "string" || !/^-?\d(?:_?\d)*(?:\.\d(?:_?\d)*)?(?:[eE][+-]?\d(?:_?\d)*)?$/.test(lexeme)) {
+    if (
+      typeof lexeme !== "string" ||
+      !/^-?\d(?:_?\d)*(?:\.\d(?:_?\d)*)?(?:[eE][+-]?\d(?:_?\d)*)?$/.test(lexeme)
+    ) {
       throw new TypeError("invalid TLPS number lexeme");
     }
     this.lexeme = lexeme;
@@ -26,11 +29,20 @@ export class TlpsNumber {
   }
   toSafeNumber() {
     const value = Number(this.lexeme.replaceAll("_", ""));
-    if (!Number.isSafeInteger(value) || BigInt(value) !== this.toBigInt()) throw new RangeError("integer is outside the safe range");
+    if (!Number.isSafeInteger(value) || BigInt(value) !== this.toBigInt())
+      throw new RangeError("integer is outside the safe range");
     return value;
   }
-  toFloat32() { const value = Math.fround(Number(this.lexeme.replaceAll("_", ""))); if (!Number.isFinite(value)) throw new RangeError("number is outside float32 range"); return value; }
-  toFloat64() { const value = Number(this.lexeme.replaceAll("_", "")); if (!Number.isFinite(value)) throw new RangeError("number is outside float64 range"); return value; }
+  toFloat32() {
+    const value = Math.fround(Number(this.lexeme.replaceAll("_", "")));
+    if (!Number.isFinite(value)) throw new RangeError("number is outside float32 range");
+    return value;
+  }
+  toFloat64() {
+    const value = Number(this.lexeme.replaceAll("_", ""));
+    if (!Number.isFinite(value)) throw new RangeError("number is outside float64 range");
+    return value;
+  }
   canonical() {
     const [mantissa, exponentText] = this.lexeme.replaceAll("_", "").toLowerCase().split("e");
     const negative = mantissa.startsWith("-");
@@ -42,7 +54,8 @@ export class TlpsNumber {
     let result;
     if (scale <= 0) result = digits + "0".repeat(-scale);
     else if (scale >= digits.length) result = `0.${"0".repeat(scale - digits.length)}${digits}`;
-    else result = `${digits.slice(0, digits.length - scale)}.${digits.slice(digits.length - scale)}`;
+    else
+      result = `${digits.slice(0, digits.length - scale)}.${digits.slice(digits.length - scale)}`;
     const [integerPart, decimalPart] = result.split(".");
     const integer = integerPart.replace(/^0+(?=\d)/, "");
     const decimal = decimalPart?.replace(/0+$/, "");

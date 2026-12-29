@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Wasm browser smoke test</title>
+<pre id="result">Running</pre>
+<script type="module">
+  const result = document.getElementById("result");
+  try {
+    const api = await import("../wasm-dist/index.mjs");
+    await api.init();
+    const doc = api.parse('const message = "browser";');
+    if (doc.value("message").scalar !== "browser") throw new Error("Incorrect value");
+    doc.close();
+    await new Promise((resolve, reject) => {
+      const worker = new Worker(new URL("./browser-worker.mjs", import.meta.url), {
+        type: "module",
+      });
+      worker.onmessage = ({ data }) => {
+        worker.terminate();
+        if (data.ok) resolve();
+        else reject(new Error(data.error));
+      };
+      worker.onerror = (error) => {
+        worker.terminate();
+        reject(error);
+      };
+    });
+    result.textContent = "PASS";
+  } catch (error) {
+    result.textContent = "FAIL: " + (error.stack ?? error);
+  }
+</script>

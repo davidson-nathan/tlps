@@ -10,7 +10,16 @@ export { Value, ABSENT } from "./value.mjs";
 export { Document } from "./document.mjs";
 export { toJS } from "./convert.mjs";
 export { t, decodeTyped } from "./codec.mjs";
-export { isAbsent, isValue, isTlpsNumber, isDiagnosticError, isClosedHandleError, optional } from "./guards.mjs";
+export {
+  isAbsent,
+  isValue,
+  isTlpsNumber,
+  isDiagnosticError,
+  isClosedHandleError,
+  optional,
+} from "./guards.mjs";
+// Native bindings are ready when the module is imported.
+export async function init(_options = undefined) {}
 const streamReadChunkSize = 4096;
 export class Limits {
   constructor(values = {}) {
@@ -26,8 +35,14 @@ export class EncodeOptions {
 }
 export class Context {
   #handle;
-  constructor() { this.#handle = native.createContext(); this.closed = false; }
-  get handle() { if (this.closed) throw new ClosedHandleError(); return this.#handle; }
+  constructor() {
+    this.#handle = native.createContext();
+    this.closed = false;
+  }
+  get handle() {
+    if (this.closed) throw new ClosedHandleError();
+    return this.#handle;
+  }
   get limits() {
     if (this.closed) throw new ClosedHandleError();
     return new Limits(native.contextLimits(this.#handle));
@@ -37,12 +52,18 @@ export class Context {
     this.closed = true;
     this.#handle = null;
   }
-  [Symbol.dispose]() { this.close(); }
+  [Symbol.dispose]() {
+    this.close();
+  }
 }
 export function parse(source, options = undefined) {
   if (typeof source !== "string") throw new TypeError("parse expects a string");
   try {
-    return new Document(options === undefined ? native.parse(source) : native.parse(source, normalizeParseOptions(options)));
+    return new Document(
+      options === undefined
+        ? native.parse(source)
+        : native.parse(source, normalizeParseOptions(options)),
+    );
   } catch (error) {
     if (error?.name === "DiagnosticError") {
       throw new DiagnosticError(error.message, error.status ?? 6, error.diagnostics ?? []);
@@ -51,8 +72,11 @@ export function parse(source, options = undefined) {
   }
 }
 export async function parseStream(source, options = undefined) {
-  if (source == null || (typeof source[Symbol.asyncIterator] !== "function" &&
-      typeof source[Symbol.iterator] !== "function")) {
+  if (
+    source == null ||
+    (typeof source[Symbol.asyncIterator] !== "function" &&
+      typeof source[Symbol.iterator] !== "function")
+  ) {
     throw new TypeError("parseStream expects an iterable");
   }
   const iterator = source[Symbol.asyncIterator]?.() ?? source[Symbol.iterator]();
@@ -66,7 +90,10 @@ export async function parseStream(source, options = undefined) {
   }
   const bytes = new Uint8Array(chunks.reduce((size, chunk) => size + chunk.byteLength, 0));
   let offset = 0;
-  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
   new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   let index = 0;
   let chunkOffset = 0;
@@ -87,12 +114,14 @@ export async function parseStream(source, options = undefined) {
       }
       return null;
     };
-    const parsed = normalized === undefined
-      ? native.parseCallback(read)
-      : native.parseCallback(read, normalized.context, normalized);
+    const parsed =
+      normalized === undefined
+        ? native.parseCallback(read)
+        : native.parseCallback(read, normalized.context, normalized);
     return new Document(parsed);
   } catch (error) {
-    if (error?.name === "DiagnosticError") throw new DiagnosticError(error.message, error.status ?? 6, error.diagnostics ?? []);
+    if (error?.name === "DiagnosticError")
+      throw new DiagnosticError(error.message, error.status ?? 6, error.diagnostics ?? []);
     throw error;
   }
 }
@@ -101,7 +130,8 @@ export function canonical(document, options = undefined) {
   return document.canonical(options);
 }
 function normalizeParseOptions(options) {
-  if (!options || typeof options !== "object") throw new TypeError("parse options must be an object");
+  if (!options || typeof options !== "object")
+    throw new TypeError("parse options must be an object");
   const normalized = { ...options };
   if (options.context instanceof Context) normalized.context = options.context.handle;
   if (options.limits instanceof Limits) normalized.limits = { ...options.limits };

@@ -14,25 +14,47 @@ export async function validatePrebuilds(
 ) {
   const packageJSON = JSON.parse(await readFile(join(packageDir, "package.json"), "utf8"));
   const prebuildDir = join(packageDir, "prebuilds");
-  if (packageJSON.name !== "@nathansan/tlps" || !/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(packageJSON.version)) {
+  if (
+    packageJSON.name !== "@nathansan/tlps" ||
+    !/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(packageJSON.version)
+  ) {
     fail("expected @nathansan/tlps with a release version");
   }
-  if (Object.keys(packageJSON.exports ?? {}).join(",") !== "." ||
-      packageJSON.exports["."].default !== "./src/index.mjs" ||
-      packageJSON.exports["."].types !== "./src/index.d.mts") {
-    fail("the package must expose only the supported root JavaScript and type entrypoints");
+  const exports = packageJSON.exports ?? {};
+  const keys = Object.keys(exports);
+  if (
+    ![".", ".,./wasm"].includes(keys.join(",")) ||
+    exports["."]?.default !== "./src/index.mjs" ||
+    exports["."]?.types !== "./src/index.d.mts" ||
+    (exports["."].browser &&
+      (exports["."].browser.default !== "./wasm-dist/index.mjs" ||
+        exports["."].browser.types !== "./wasm/entry.d.mts")) ||
+    Boolean(exports["."].browser) !== Boolean(exports["./wasm"]) ||
+    (exports["./wasm"] &&
+      (exports["./wasm"].default !== "./wasm-dist/index.mjs" ||
+        exports["./wasm"].types !== "./wasm/entry.d.mts"))
+  ) {
+    fail("the package must expose the supported root and optional Wasm entrypoints");
   }
 
   const actualTargets = (await readdir(prebuildDir)).sort();
-  if (!expectedTargets.length || new Set(expectedTargets).size !== expectedTargets.length ||
-      expectedTargets.some(target => !targets.includes(target)) ||
-      JSON.stringify(actualTargets) !== JSON.stringify([...expectedTargets].sort())) {
-    fail(`expected prebuild targets ${expectedTargets.join(", ")}, found ${actualTargets.join(", ")}`);
+  if (
+    !expectedTargets.length ||
+    new Set(expectedTargets).size !== expectedTargets.length ||
+    expectedTargets.some((target) => !targets.includes(target)) ||
+    JSON.stringify(actualTargets) !== JSON.stringify([...expectedTargets].sort())
+  ) {
+    fail(
+      `expected prebuild targets ${expectedTargets.join(", ")}, found ${actualTargets.join(", ")}`,
+    );
   }
 
   for (const target of expectedTargets) {
-    const library = target.startsWith("linux-") ? "libtlps_c.so.1"
-      : target.startsWith("darwin-") ? "libtlps_c.1.dylib" : "tlps_c.dll";
+    const library = target.startsWith("linux-")
+      ? "libtlps_c.so.1"
+      : target.startsWith("darwin-")
+        ? "libtlps_c.1.dylib"
+        : "tlps_c.dll";
     const directory = join(prebuildDir, target);
     let files;
     try {
@@ -52,7 +74,8 @@ export async function validatePrebuilds(
       } catch (error) {
         fail(`${target}/${name} is unavailable: ${error.message}`);
       }
-      if (!details.isFile() || details.size === 0) fail(`${target}/${name} must be a non-empty file`);
+      if (!details.isFile() || details.size === 0)
+        fail(`${target}/${name} must be a non-empty file`);
     }
   }
   return true;

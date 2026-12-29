@@ -1,5 +1,14 @@
 // Assemble the npm package from already-built native prebuilds.
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  existsSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,7 +22,7 @@ const output = join(root, "build/npm");
 const args = process.argv.slice(2);
 
 try {
-  if (args.some(arg => !["--all", "--no-pack"].includes(arg))) {
+  if (args.some((arg) => !["--all", "--no-pack"].includes(arg))) {
     throw new Error("Usage: node tools/package-release.mjs [--all] [--no-pack]");
   }
   const manifest = JSON.parse(readFileSync(join(source, "package.json"), "utf8"));
@@ -26,6 +35,25 @@ try {
   for (const name of ["src", "README.md", "scripts/validate-prebuilds.mjs"]) {
     cpSync(join(source, name), join(stage, name), { recursive: true });
   }
+  const wasm = join(source, "wasm-dist");
+  const hasWasm = ["index.mjs", "binding.wasm"].every((name) => existsSync(join(wasm, name)));
+  if (args.includes("--all") && !hasWasm) {
+    throw new Error(
+      "Missing browser bundle. Run npm ci and npm run build:wasm in bindings/javascript.",
+    );
+  }
+  if (hasWasm) {
+    cpSync(wasm, join(stage, "wasm-dist"), { recursive: true });
+    mkdirSync(join(stage, "wasm"));
+    cpSync(join(source, "wasm/entry.d.mts"), join(stage, "wasm/entry.d.mts"));
+  } else {
+    delete manifest.exports["./wasm"];
+    delete manifest.exports["."].browser;
+    manifest.files = manifest.files.filter((name) => !name.startsWith("wasm"));
+  }
+  delete manifest.scripts["build:wasm"];
+  delete manifest.scripts["test:wasm"];
+  delete manifest.devDependencies;
   cpSync(join(root, "LICENSE"), join(stage, "LICENSE"));
   cpSync(prebuilds, join(stage, "prebuilds"), { recursive: true });
   writeFileSync(join(stage, "package.json"), JSON.stringify(manifest, null, 2) + "\n");
@@ -42,7 +70,9 @@ try {
     const archive = `${manifest.name.replace(/^@/, "").replace(/\//g, "-")}-${manifest.version}.tgz`;
     preservePath(join(destination, archive));
     execFileSync("npm", ["pack", "--ignore-scripts"], {
-      cwd: output, stdio: "inherit", shell: process.platform === "win32",
+      cwd: output,
+      stdio: "inherit",
+      shell: process.platform === "win32",
     });
     renameSync(join(output, archive), join(destination, archive));
   }

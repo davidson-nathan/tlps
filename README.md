@@ -64,8 +64,8 @@ and resource limits.
 
 ## Install with npm
 
-For JavaScript and TypeScript projects using Node.js 24 or newer, install the
-package with npm.
+Install the JavaScript and TypeScript package with npm. The package supports
+Node.js, Bun, Deno, and browser builds using WebAssembly.
 
 ```sh
 npm install @nathansan/tlps
@@ -92,13 +92,13 @@ Queries and JSON previews or exports require the `tlps` CLI. See the
 
 ## Other languages and tools
 
-| Resource | Guide |
-| --- | --- |
-| Python | [Python binding](bindings/python/README.md) |
-| C and C++ | [C library](c/README.md) · [C++ library](cpp/README.md) · [C ABI](docs/c-abi.md) |
-| Rust | [Rust library](rust/README.md) |
-| Command line | [CLI guide](docs/tlps-cli.md) |
-| Language reference | [TLPS language specification](docs/tlps-language-specification.md) |
+| Resource           | Guide                                                                            |
+| ------------------ | -------------------------------------------------------------------------------- |
+| Python             | [Python binding](bindings/python/README.md)                                      |
+| C and C++          | [C library](c/README.md) · [C++ library](cpp/README.md) · [C ABI](docs/c-abi.md) |
+| Rust               | [Rust library](rust/README.md)                                                   |
+| Command line       | [CLI guide](docs/tlps-cli.md)                                                    |
+| Language reference | [TLPS language specification](docs/tlps-language-specification.md)               |
 
 ## A TLPS document
 

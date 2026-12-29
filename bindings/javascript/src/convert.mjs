@@ -7,7 +7,7 @@ export function toJS(value, options = {}) {
     return value.toSafeNumber();
   }
   if (value && typeof value.toJS === "function") return value.toJS(options);
-  if (Array.isArray(value)) return value.map(item => toJS(item, options));
+  if (Array.isArray(value)) return value.map((item) => toJS(item, options));
   if (value && typeof value === "object") {
     const result = Object.create(null);
     for (const [key, item] of Object.entries(value)) result[key] = toJS(item, options);
@@ -17,9 +17,14 @@ export function toJS(value, options = {}) {
 }
 
 export function materialize(value) {
-  if (value && typeof value === "object" && !Array.isArray(value) &&
-      Object.getOwnPropertySymbols(value).length === 1 &&
-      Object.hasOwn(value, native.numberMarker) && typeof value[native.numberMarker] === "string") {
+  if (
+    value &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.getOwnPropertySymbols(value).length === 1 &&
+    Object.hasOwn(value, native.numberMarker) &&
+    typeof value[native.numberMarker] === "string"
+  ) {
     return new TlpsNumber(value[native.numberMarker]);
   }
   if (Array.isArray(value)) return Object.freeze(value.map(materialize));
