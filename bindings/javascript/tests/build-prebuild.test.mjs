@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -11,7 +11,24 @@ import {
   targetKey,
 } from "../scripts/build-prebuild.mjs";
 import { fileURLToPath } from "node:url";
-import { preservePath } from "../../../scripts/preserve-path.mjs";
+import { moveToBackup, preservePath } from "../../../scripts/preserve-path.mjs";
+
+test("backup moves across filesystem boundaries", () => {
+  const root = mkdtempSync(join(tmpdir(), "tlps-backup-test-"));
+  try {
+    const source = join(root, "source");
+    const destination = join(root, "backup");
+    mkdirSync(source);
+    writeFileSync(join(source, "file"), "preserved");
+    moveToBackup(source, destination, () => {
+      throw Object.assign(new Error("cross-device"), { code: "EXDEV" });
+    });
+    assert.equal(existsSync(source), false);
+    assert.equal(readFileSync(join(destination, "file"), "utf8"), "preserved");
+  } finally {
+    preservePath(root);
+  }
+});
 
 test("prebuild keys match the supported package targets", () => {
   assert.deepEqual(supportedTargets, [

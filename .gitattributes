@@ -1,0 +1,2 @@
+# Fixture offsets and canonical output are measured in bytes.
+tests/fixtures/spec/** text eol=lf
