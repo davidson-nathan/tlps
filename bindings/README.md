@@ -24,8 +24,8 @@ links the shared C ABI library at build time. Negotiate the ABI at runtime with
 
 | Package                   | Directory                    | Name and version        | Runtime                                                                                              |
 | ------------------------- | ---------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------- |
-| Python                    | [`python/`](python/)         | `tlps` 0.3.1            | Python 3.9+, standard library `ctypes`                                                               |
-| JavaScript and TypeScript | [`javascript/`](javascript/) | `@nathansan/tlps` 0.3.1 | Node.js, Bun, Deno with Node-API, or browser/Web Worker Wasm; ESM and TypeScript declarations/codecs |
+| Python                    | [`python/`](python/)         | `tlps` 0.3.2            | Python 3.9+, standard library `ctypes`                                                               |
+| JavaScript and TypeScript | [`javascript/`](javascript/) | `@nathansan/tlps` 0.3.2 | Node.js, Bun, Deno with Node-API, or browser/Web Worker Wasm; ESM and TypeScript declarations/codecs |
 
 - **Python** (`python/tlps/`): `Context` and `Document` with context managers,
   `Document.to_python()`, exact `Number` values, and `decode(value, type)` for

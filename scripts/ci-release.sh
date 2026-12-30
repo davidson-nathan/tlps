@@ -36,9 +36,10 @@ checksum() {
 }
 
 package_consumer() {
-	node tools/package-release.mjs --no-pack
-	npm pack "$root/build/npm" --offline --pack-destination "$run/packages"
-	local archives=("$run/packages/"*.tgz)
+	TLPS_NPM_OUTPUT="$run/packages" npm_config_offline=true node tools/package-release.mjs
+	local version
+	version=$(node -p "require('./build/npm/package.json').version")
+	local archives=("$run/packages/tlps-npm-$version.tgz")
 	[[ ${#archives[@]} == 1 && -s ${archives[0]} ]]
 	checksum "${archives[0]}"
 	printf '{"private":true,"type":"module"}\n' >"$consumer/package.json"

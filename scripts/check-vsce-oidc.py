@@ -17,10 +17,13 @@ def main():
     publish = workflow.split("  publish-vscode:", 1)[1].split(
         "\n  release-summary:", 1
     )[0]
-    if not re.search(r"node_modules/\.bin/vsce publish .*--oidc", publish):
-        raise SystemExit(
-            "Marketplace must publish with the locked VSCE client and --oidc"
-        )
+    client = (ROOT / "scripts/marketplace.py").read_text()
+    if (
+        "scripts/marketplace.py publish" not in publish
+        or "node_modules/.bin/vsce" not in client
+        or '"--oidc"' not in client
+    ):
+        raise SystemExit("Expected the locked Marketplace OIDC publisher")
     if "id-token: write" not in publish or "name: vscode-marketplace" not in publish:
         raise SystemExit(
             "Marketplace requires the trusted environment and id-token permission"

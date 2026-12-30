@@ -171,6 +171,8 @@ jobs:
           path: dist/extensions/*.vsix
           if-no-files-found: error
 
+      - name: Verify all native extension targets
+        run: python3 -B scripts/marketplace.py verify tlps "${{ needs.validate-release.outputs.version }}" dist/extensions
       - name: Verify all packaged VSIX files
         shell: bash
         run: |
@@ -336,7 +338,7 @@ jobs:
         working-directory: dist
         run: |
           version="${GITHUB_REF_NAME#v}"
-          package="nathansan-tlps-$version.tgz"
+          package="tlps-npm-$version.tgz"
           sha256sum --check --strict "$package.sha256"
           tar -xOf "$package" package/package.json | node -e '
             const manifest = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
@@ -377,14 +379,7 @@ jobs:
           path: dist
       - run: npm ci --prefix editors/vscode --ignore-scripts
       - name: Publish verified VSIX packages with Marketplace trusted publishing
-        working-directory: dist
-        run: |
-          shopt -s nullglob
-          packages=( *.vsix )
-          [[ ${#packages[@]} == 5 ]]
-          for package in "${packages[@]}"; do
-            ../editors/vscode/node_modules/.bin/vsce publish --skip-duplicate --packagePath "$package" --oidc
-          done
+        run: python3 -B scripts/marketplace.py publish tlps "${GITHUB_REF_NAME#v}" dist
 
   release-summary:
     name: Release Summary

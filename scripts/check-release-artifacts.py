@@ -76,6 +76,8 @@ def verify(project, tag, directory):
     packages = [p for p in files if p.name.endswith(".tgz")]
     if len(packages) != 1:
         raise ValueError(f"Expected one npm tarball, found {len(packages)}")
+    if project == "tlps" and packages[0].name != f"tlps-npm-{version}.tgz":
+        raise ValueError(f"Unexpected npm release filename: {packages[0].name}")
     manifest = npm_manifest(packages[0])
     if (manifest.get("name"), manifest.get("version")) != (PACKAGES[project], version):
         raise ValueError(f"{packages[0].name}: npm identity mismatch")

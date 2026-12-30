@@ -65,16 +65,17 @@ try {
   console.log(`Assembled npm package in ${output}`);
 
   if (!args.includes("--no-pack")) {
-    const destination = join(root, "dist/npm");
+    const destination = process.env.TLPS_NPM_OUTPUT || join(root, "dist/npm");
     mkdirSync(destination, { recursive: true });
     const archive = `${manifest.name.replace(/^@/, "").replace(/\//g, "-")}-${manifest.version}.tgz`;
-    preservePath(join(destination, archive));
+    const asset = `tlps-npm-${manifest.version}.tgz`;
+    preservePath(join(destination, asset));
     execFileSync("npm", ["pack", "--ignore-scripts"], {
       cwd: output,
       stdio: "inherit",
       shell: process.platform === "win32",
     });
-    renameSync(join(output, archive), join(destination, archive));
+    renameSync(join(output, archive), join(destination, asset));
   }
 } catch (error) {
   console.error(error.message);
