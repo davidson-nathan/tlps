@@ -219,28 +219,19 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - name: Extract release notes from the tagged changelog
+      - name: Prepare release notes from the tag
+        shell: bash
         run: |
-          python3 - "$GITHUB_REF_NAME" <<'PYTHON'
-          import re
-          import sys
-          from pathlib import Path
-
-          tag = sys.argv[1]
-          text = Path("CHANGELOG.md").read_text(encoding="utf-8")
-          headings = list(re.finditer(r"^##[ \t]+.*$", text, re.MULTILINE))
-          pattern = re.compile(r"^##[ \t]+\[?v?" + re.escape(tag[1:]) + r"\]?(?:[ \t]|$)")
-          matches = [i for i, heading in enumerate(headings) if pattern.match(heading.group())]
-          if len(matches) != 1:
-              sys.exit("Expected exactly one changelog section for " + tag)
-          index = matches[0]
-          end = headings[index + 1].start() if index + 1 < len(headings) else len(text)
-          notes = text[headings[index].end():end].strip()
-          if not notes:
-              sys.exit("Empty changelog section for " + tag)
-          Path("release-notes.md").write_text(notes + "\n", encoding="utf-8")
-          PYTHON
+          ref="refs/tags/$GITHUB_REF_NAME"
+          [[ "$(git rev-parse "$ref^{commit}")" == "$GITHUB_SHA" ]]
+          notes="$RUNNER_TEMP/release-notes.md"
+          : > "$notes"
+          if [[ "$(git cat-file -t "$ref")" == tag ]]; then
+            # Git excludes the tag signature and subject from the body.
+            git for-each-ref --format='%(contents:body)' "$ref" > "$notes"
+          fi
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: npm-package
@@ -311,8 +302,16 @@ jobs:
           [[ ${#vsix[@]} == 5 ]]
           sha256sum -- *.tgz *.tar.gz "${vsix[@]}" > SHA256SUMS
           args=()
+          notes="$RUNNER_TEMP/release-notes.md"
+          downloads="SDK archives include the C and C++ libraries and headers. VSIX packages are available for each supported platform. Verify downloads with SHA256SUMS."
+          if grep -q '[^[:space:]]' "$notes"; then
+            printf '\n## Downloads\n\n%s\n' "$downloads" >> "$notes"
+            args=(--notes-file "$notes")
+          else
+            args=(--generate-notes --notes "$downloads")
+          fi
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then args+=(--prerelease); fi
-          gh release create "$GITHUB_REF_NAME" --verify-tag --notes-file ../release-notes.md "${args[@]}" ./*.tgz ./*.tar.gz "${vsix[@]}" SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag "${args[@]}" ./*.tgz ./*.tar.gz "${vsix[@]}" SHA256SUMS
 
   publish-npm:
     name: Publish npm
