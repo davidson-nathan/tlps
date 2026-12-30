@@ -120,7 +120,7 @@ jobs:
             label: Linux ARM64
           - target: darwin-arm64
             vscode-target: darwin-arm64
-            runner: macos-26
+            runner: macos-15
             label: macOS ARM64
           - target: darwin-x64
             vscode-target: darwin-x64
