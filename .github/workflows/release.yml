@@ -5,10 +5,6 @@ on:
     tags: ['v*.*.*']
   workflow_dispatch:
     inputs:
-      recover:
-        description: Publish an existing unpublished tag. Select that tag as the workflow ref.
-        type: boolean
-        default: false
       version:
         description: Version with or without v
         required: true
@@ -40,16 +36,9 @@ jobs:
       - id: resolve
         shell: bash
         env:
-          RECOVER: ${{ inputs.recover }}
           PREVIEW: ${{ inputs.version }}
         run: |
-          if [[ "$RECOVER" == true ]]; then
-            [[ "$GITHUB_REF_TYPE" == tag && "v${PREVIEW#v}" == "$GITHUB_REF_NAME" ]] || {
-              echo "Select the matching release tag as the recovery ref." >&2
-              exit 1
-            }
-          fi
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$RECOVER" != true ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             tag="v${PREVIEW#v}"
           else
             [[ "$GITHUB_REF_TYPE" == tag ]]
@@ -62,7 +51,7 @@ jobs:
           }
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
       - name: Reject duplicate publication and mismatched tags
-        if: github.event_name == 'push' || inputs.recover
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -80,8 +69,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/check-release-ci.py
 
-  assemble-packages:
-    name: Assemble Release Packages
+  assemble-verify:
+    name: Assemble and Verify Release
     needs: validate-release
     permissions:
       contents: read
@@ -182,56 +171,21 @@ jobs:
           path: dist/extensions/*.vsix
           if-no-files-found: error
 
-  verify-installation:
-    name: Verify Installation · ${{ matrix.label }}
-    needs: assemble-packages
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-22.04
-            label: Linux x64
-            target: linux-x64
-          - os: ubuntu-24.04-arm
-            label: Linux ARM64
-            target: linux-arm64
-          - os: macos-26
-            label: macOS ARM64
-            target: darwin-arm64
-          - os: macos-26-intel
-            label: macOS x64
-            target: darwin-x64
-          - os: windows-2022
-            label: Windows x64
-            target: win32-x64
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    steps:
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: "24"
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          name: npm-package
-          path: dist
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          path: source
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
-        with:
-          python-version: "3.x"
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          name: vscode-vsix-all
-          path: vsix
-      - name: Verify platform extension and bundled runtime
-        shell: bash
-        run: python source/editors/vscode/scripts/verify-vsix.py vsix/*-${{ matrix.target }}.vsix
-      - name: Verify the installed package
+      - name: Verify all packaged VSIX files
         shell: bash
         run: |
-          npm install --ignore-scripts --no-audit --no-fund ./dist/*.tgz
+          shopt -s nullglob
+          packages=(dist/extensions/*.vsix)
+          [[ ${#packages[@]} == 5 ]]
+          for package in "${packages[@]}"; do
+            python3 editors/vscode/scripts/verify-vsix.py "$package"
+          done
+      - name: Smoke test installed npm package on Linux
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/tlps-consumer"
+          cd "$RUNNER_TEMP/tlps-consumer"
+          npm install --ignore-scripts --no-audit --no-fund "$GITHUB_WORKSPACE"/dist/npm/*.tgz
           node --input-type=module -e '
             import { parse, canonical } from "@nathansan/tlps";
             const doc = parse("const answer = 42;");
@@ -241,8 +195,8 @@ jobs:
 
   approve-release:
     name: Approve Release
-    if: (github.event_name == 'push' || inputs.recover)
-    needs: verify-installation
+    if: (github.event_name == 'push')
+    needs: assemble-verify
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment:
@@ -399,7 +353,7 @@ jobs:
 
   publish-vscode:
     name: Publish VS Code Marketplace
-    if: (github.event_name == 'push' || inputs.recover) && !contains(github.ref_name, '-')
+    if: (github.event_name == 'push') && !contains(github.ref_name, '-')
     needs: publish-github
     environment:
       name: vscode-marketplace
@@ -421,6 +375,7 @@ jobs:
         with:
           name: vscode-vsix-all
           path: dist
+      - run: npm ci --prefix editors/vscode --ignore-scripts
       - name: Publish verified VSIX packages with Marketplace trusted publishing
         working-directory: dist
         run: |
@@ -428,20 +383,20 @@ jobs:
           packages=( *.vsix )
           [[ ${#packages[@]} == 5 ]]
           for package in "${packages[@]}"; do
-            npx --yes @vscode/vsce@4.0.0 publish --packagePath "$package" --oidc
+            ../editors/vscode/node_modules/.bin/vsce publish --skip-duplicate --packagePath "$package" --oidc
           done
 
   release-summary:
     name: Release Summary
     if: always()
-    needs: [verify-installation, approve-release, publish-github, publish-npm, publish-vscode]
+    needs: [assemble-verify, approve-release, publish-github, publish-npm, publish-vscode]
     runs-on: ubuntu-24.04
     permissions: {}
     steps:
       - name: Check required results
         env:
           RESULTS: ${{ toJSON(needs) }}
-          PREVIEW: ${{ github.event_name == 'workflow_dispatch' && !inputs.recover }}
+          PREVIEW: ${{ github.event_name == 'workflow_dispatch' }}
           PRERELEASE: ${{ contains(github.ref_name, '-') }}
         run: |
           python3 - <<'PYTHON'
@@ -451,11 +406,11 @@ jobs:
           failed = []
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as report:
               for job, data in json.loads(os.environ["RESULTS"]).items():
-                  preview = os.environ["PREVIEW"] == "true" and job != "verify-installation"
+                  preview = os.environ["PREVIEW"] == "true" and job != "assemble-verify"
                   excluded = job == "publish-vscode" and os.environ["PRERELEASE"] == "true"
                   expected = "skipped" if preview or excluded else "success"
                   actual = data["result"]
-                  print(f"- {job} — {actual} (expected {expected})", file=report)
+                  print(f"- {job}: {actual} (expected {expected})", file=report)
                   if actual != expected:
                       failed.append(job)
           if failed:

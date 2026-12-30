@@ -344,7 +344,13 @@ test-python-local: test-bindings-python
 test-javascript-local: test-bindings-js test-bindings-js-native typecheck-bindings test-bindings-typed test-bindings-js-package-local
 
 .PHONY: ci
-ci:
+.PHONY: check-release
+check-release:
+	python3 -B scripts/test-release-ci.py
+	python3 -B scripts/test-release-artifacts.py
+	python3 -B scripts/check-vsce-oidc.py
+
+ci: check-release
 	pnpm --dir bindings/javascript run format:check
 	$(MAKE) build
 	$(MAKE) vet
