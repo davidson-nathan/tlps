@@ -2,6 +2,15 @@
 
 Release notes for TLPS are listed in reverse chronological order.
 
+## [0.3.2] (2026-12-30)
+
+### Fixed
+- Verify native VS Code extensions match their target platform before distribution.
+- Confirm Marketplace availability for Linux, macOS, and Windows extensions.
+
+### Changed
+- Standardize npm release archives as `tlps-npm-0.3.2.tgz`.
+
 ## [0.3.1] (2026-12-29)
 
 ### Fixed
