@@ -3,7 +3,7 @@
 GO := go
 GOFMT ?= $(shell $(GO) env GOROOT)/bin/gofmt
 TLPS_BIN ?= bin/tlps
-TLPS_VERSION ?= v0.3.0
+TLPS_VERSION ?= v0.3.1
 TLPS_SPEC_VERSION ?= v0.3.0
 TLPS_API_REVISION ?= ff34bf2198bed34a1c8f35e80c29330a281b1600
 PYTHON ?= python3

@@ -2,6 +2,17 @@
 
 Release notes for TLPS are listed in reverse chronological order.
 
+## [0.3.1] (2026-12-29)
+
+### Fixed
+- Fix VS Code Marketplace trusted publishing authentication.
+- Verify release packages before publication.
+
+### Changed
+- Consolidate release assembly and verification.
+- Check Marketplace OIDC compatibility in local and GitHub CI.
+- Verify extensions for all five supported platforms.
+
 ## [0.3.0] (2026-12-29)
 
 ### Added
