@@ -1,6 +1,7 @@
 #include "resolver/resolver.hpp"
 
 #include "lexer/source.hpp"
+#include "tlps/detail/floating_chars.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -311,11 +312,6 @@ template <typename Floating> bool DefinitelyUnderflowsToZero(std::string_view te
     return decimalOrder <= zeroRoundingLimit;
 }
 
-template <typename T>
-concept HasFloatingFromChars = requires(const char* first, const char* last, T& value) {
-    std::from_chars(first, last, value, std::chars_format::general);
-};
-
 template <typename Floating> std::optional<Floating> ConvertFloating(const Number& number)
 {
     std::string text;
@@ -326,17 +322,17 @@ template <typename Floating> std::optional<Floating> ConvertFloating(const Numbe
             text.push_back(character);
 
     Floating value = 0;
-    const auto converted = std::from_chars(text.data(), text.data() + text.size(), value, std::chars_format::general);
+    const auto converted = detail::FloatingFromChars(text.data(), text.data() + text.size(), value);
     if (converted.ec == std::errc{} && converted.ptr == text.data() + text.size() && std::isfinite(value))
         return value;
     if (converted.ec != std::errc::result_out_of_range || converted.ptr != text.data() + text.size())
         return std::nullopt;
 
     // Some standard libraries provide floating-point from_chars only for float and double.
-    using Extended = std::conditional_t<HasFloatingFromChars<long double>, long double, double>;
+    using Extended = long double;
     Extended extended = 0;
     const auto extendedConversion
-        = std::from_chars(text.data(), text.data() + text.size(), extended, std::chars_format::general);
+        = detail::FloatingFromChars(text.data(), text.data() + text.size(), extended);
     if (extendedConversion.ec == std::errc{} && extendedConversion.ptr == text.data() + text.size()
         && std::isfinite(extended))
     {

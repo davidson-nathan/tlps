@@ -3,6 +3,7 @@
 
 #include "tlps/document.hpp"
 #include "tlps/detail/budget.hpp"
+#include "tlps/detail/floating_chars.hpp"
 #include "tlps/detail/native_builder.hpp"
 
 #include <algorithm>
@@ -980,7 +981,7 @@ Result<detail::NativeValue, Diagnostic> EncodeNative(const T& value, ConversionB
                 ));
             std::array<char, 128> buffer{};
             const auto encoded
-                = std::to_chars(buffer.data(), buffer.data() + buffer.size(), value, std::chars_format::general);
+                = detail::FloatingToChars(buffer.data(), buffer.data() + buffer.size(), value);
             if (encoded.ec != std::errc{})
                 return Result<detail::NativeValue, Diagnostic>::Failure(ConversionError(
                     ErrorCode::NumericRange, "floating-point value cannot be formatted", {}, budget.path

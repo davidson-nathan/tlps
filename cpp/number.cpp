@@ -1,12 +1,11 @@
 #include "tlps/number.hpp"
+#include "tlps/detail/floating_chars.hpp"
 
 #include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <limits>
-#include <locale>
-#include <sstream>
 #include <optional>
 #include <string>
 #include <utility>
@@ -505,16 +504,8 @@ Result<double, Diagnostic> Number::Float64() const
 {
     const std::string text = WithoutSeparators(m_lexeme);
     double value = 0.0;
-#if defined(__APPLE__) && defined(_LIBCPP_VERSION)
-    // Apple libc++ does not provide floating-point from_chars on all SDKs.
-    std::istringstream input(text);
-    input.imbue(std::locale::classic());
-    input >> std::noskipws >> value;
-    const bool valid = !input.fail() && input.peek() == std::char_traits<char>::eof();
-#else
-    const auto converted = std::from_chars(text.data(), text.data() + text.size(), value, std::chars_format::general);
+    const auto converted = detail::FloatingFromChars(text.data(), text.data() + text.size(), value);
     const bool valid = converted.ec == std::errc{} && converted.ptr == text.data() + text.size();
-#endif
     if (!valid || !std::isfinite(value))
     {
         return Result<double, Diagnostic>::Failure(

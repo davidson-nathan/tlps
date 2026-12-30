@@ -1,3 +1,4 @@
+#include "tlps/detail/floating_chars.hpp"
 #include "harness.hpp"
 
 #include "internal/syntax.hpp"
@@ -223,7 +224,7 @@ std::string FloatSummary(const tlps::Result<double, tlps::Diagnostic>& value)
         return "error:" + std::string(tlps::ErrorCodeName(value.Error().code));
     std::array<char, 64> buffer{};
     const auto encoded
-        = std::to_chars(buffer.data(), buffer.data() + buffer.size(), value.Value(), std::chars_format::general);
+        = tlps::detail::FloatingToChars(buffer.data(), buffer.data() + buffer.size(), value.Value());
     if (encoded.ec != std::errc{})
         return "format-error";
     return std::string(buffer.data(), encoded.ptr);
