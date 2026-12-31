@@ -215,7 +215,7 @@ func TestOptionBoundaries(t *testing.T) {
 
 func TestVersion(t *testing.T) {
 	status, stdout, stderr := invoke([]string{"--version"}, "")
-	for _, want := range []string{"tlps ", "go ", "TLPS specification v0.3.0", "TLPS Go API revision ff34bf2"} {
+	for _, want := range []string{"tlps " + buildVersion, "go ", "TLPS specification " + specificationVersion, "TLPS Go API revision " + apiRevision} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("version missing %q: %q", want, stdout)
 		}

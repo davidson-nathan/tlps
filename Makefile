@@ -3,9 +3,9 @@
 GO := go
 GOFMT ?= $(shell $(GO) env GOROOT)/bin/gofmt
 TLPS_BIN ?= bin/tlps
-TLPS_VERSION ?= v0.3.2
+TLPS_VERSION ?= v0.3.3
 TLPS_SPEC_VERSION ?= v0.3.0
-TLPS_API_REVISION ?= ff34bf2198bed34a1c8f35e80c29330a281b1600
+TLPS_API_REVISION ?= 08e63464f017b2f521098becf9a84275fdcac49a
 PYTHON ?= python3
 VERBOSE ?= 0
 GO_DIR := go
@@ -94,7 +94,11 @@ test-all:
 .PHONY: test-native test-c-local test-python-local test-javascript-local
 test-native: test-go test-c test-cpp test-rust
 
-test-go: test-cli
+.PHONY: check-go-release
+check-go-release:
+	GO="$(GO)" $(PYTHON) -B scripts/check-go-release.py
+
+test-go: test-cli check-go-release
 	$(GO) -C $(GO_DIR) test -race -count=1 ./...
 
 test-cli:
@@ -248,12 +252,11 @@ fmt:
 	$(GO) fmt ./cmd/tlps/...
 
 check-go-format:
-	@unformatted=$$(find . -type f -name '*.go' \
-		-not -path './.git/*' -not -path '*/.git/*' \
-		-not -path './vendor/*' -not -path '*/vendor/*' \
-		-not -path '*/node_modules/*' -not -path '*/build/*' \
-		-not -path '*/build-*/*' -not -path './tmp/*' \
-		-print0 | xargs -0 $(GOFMT) -l); \
+	@unformatted=$$(find . \
+		\( -type d \( -name .git -o -name vendor -o -name node_modules \
+		-o -name build -o -name 'build-*' -o -name target -o -name dist \
+		-o -name .devstate-recovery -o -path './tmp' \) -prune \) \
+		-o -type f -name '*.go' -print0 | xargs -0 $(GOFMT) -l); \
 	if test -n "$$unformatted"; then \
 		printf '%s\n' "$$unformatted"; \
 		exit 1; \
@@ -325,6 +328,7 @@ help:
 		'check-cpp-format Check C++ formatting without modifying files' \
 		'vet            Run Go vet' \
 		'check-go-modules Check the root and library Go module graphs' \
+		'check-go-release Check the Go module from an isolated consumer' \
 		'staticcheck    Run Go static analysis' \
 		'check          Check Go formatting, run vet, and run tests' \
 		'npm-build   Build the JavaScript binding' \
@@ -351,7 +355,7 @@ check-release:
 	python3 -B scripts/test-release-artifacts.py
 	python3 -B scripts/check-vsce-oidc.py
 
-ci: check-release
+ci: check-release check-go-release
 	pnpm --dir bindings/javascript run format:check
 	$(MAKE) build
 	$(MAKE) vet

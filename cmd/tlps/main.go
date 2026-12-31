@@ -3,9 +3,9 @@ package main
 import "os"
 
 var (
-	buildVersion         = "v0.3.2"
+	buildVersion         = "v0.3.3"
 	specificationVersion = "v0.3.0"
-	apiRevision          = "ff34bf2198bed34a1c8f35e80c29330a281b1600"
+	apiRevision          = "08e63464f017b2f521098becf9a84275fdcac49a"
 )
 
 func main() {

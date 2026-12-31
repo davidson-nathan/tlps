@@ -270,21 +270,7 @@ jobs:
             echo "Go module tag $tag points to a different commit" >&2
             exit 1
           fi
-          consumer=$(mktemp -d)
-          cd "$consumer"
-          go mod init example.com/tlps-release-check
-          GOPROXY=direct go get "github.com/davidson-nathan/tlps/go@$GITHUB_REF_NAME"
-          cat > main.go <<'GO'
-          package main
-          import tlps "github.com/davidson-nathan/tlps/go"
-          func main() {
-              var config struct { Port int `tlps:"port"` }
-              if err := tlps.Unmarshal([]byte("const port = 8080;"), &config); err != nil || config.Port != 8080 {
-                  panic("Go installation check failed")
-              }
-          }
-          GO
-          go run .
+          python3 -B scripts/check-go-release.py --version "$GITHUB_REF_NAME" --commit "$commit"
       - name: Verify artifact versions
         run: python3 -B scripts/check-release-artifacts.py tlps "$GITHUB_REF_NAME" dist
       - name: Publish verified release assets
