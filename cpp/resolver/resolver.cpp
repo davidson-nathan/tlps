@@ -2099,10 +2099,6 @@ private:
             {
                 if (value.kind != ValueKind::Array)
                     return FailTypeMismatch(valueId, "value does not match type " + CanonicalType(type));
-                if (value.children.empty() && type.arguments.front().name == "any")
-                    return Fail(
-                        ErrorCode::EmptyInference, "empty array requires a contextual array or tuple type", value.span
-                    );
                 if (value.origin == "const reference" && value.mixedCollection && type.arguments.front().name != "any")
                     return Fail(
                         ErrorCode::TypeMismatch, "mixed array cannot be narrowed to " + CanonicalType(type), value.span
@@ -2122,10 +2118,6 @@ private:
                 if (value.kind != ValueKind::Object || !value.structName.empty())
                     return FailTypeMismatch(valueId, "value does not match type " + CanonicalType(type));
                 const std::size_t begin = ignoreFirstEntry ? 1U : 0U;
-                if (value.entries.size() == begin && type.arguments.front().name == "any")
-                    return Fail(
-                        ErrorCode::EmptyInference, "empty map requires a contextual map or struct type", value.span
-                    );
                 if (value.origin == "const reference" && value.mixedCollection && type.arguments.front().name != "any")
                     return Fail(
                         ErrorCode::TypeMismatch, "mixed map cannot be narrowed to " + CanonicalType(type), value.span
@@ -2466,8 +2458,6 @@ private:
         {
             if (value.kind != ValueKind::Array || type.arguments.size() != 1)
                 return false;
-            if (value.children.empty() && type.arguments.front().name == "any")
-                return false;
             if (value.mixedCollection && type.arguments.front().name != "any")
                 return false;
             return std::all_of(
@@ -2480,8 +2470,6 @@ private:
             if (value.kind != ValueKind::Object || !value.structName.empty() || type.arguments.size() != 1)
                 return false;
             const std::size_t begin = ignoreFirstEntry ? 1U : 0U;
-            if (value.entries.size() == begin && type.arguments.front().name == "any")
-                return false;
             if (value.mixedCollection && type.arguments.front().name != "any")
                 return false;
             for (std::size_t index = begin; index < value.entries.size(); ++index)

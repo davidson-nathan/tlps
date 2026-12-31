@@ -344,6 +344,81 @@ impl Document {
             },
         })
     }
+
+    /// Add a native value using its portable type when available.
+    pub fn with_native_value<T: ToTlps>(
+        &self,
+        name: impl Into<String>,
+        value: &T,
+        limits: Limits,
+    ) -> Result<Self, Error> {
+        let name = name.into();
+        let mut chars = name.chars();
+        if !chars
+            .next()
+            .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+            || !chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+        {
+            let mut error = number_error();
+            error.category = "invalid-name".into();
+            error.message = "invalid constant name".into();
+            return Err(error);
+        }
+        self.with_value(name, T::type_expr(), value, limits)
+    }
+
+    /// Return a document with a named native value and an explicit default selector.
+    pub fn with_default_value<T: ToTlps>(
+        &self,
+        name: impl Into<String>,
+        value: &T,
+        limits: Limits,
+    ) -> Result<Self, Error> {
+        let name = name.into();
+        let document = self.with_native_value(name.clone(), value, limits.clone())?;
+        document.with_default(&name, limits)
+    }
+
+    /// Select an existing constant as the final default declaration.
+    pub fn with_default(&self, name: &str, limits: Limits) -> Result<Self, Error> {
+        if self
+            .parsed
+            .declarations
+            .iter()
+            .any(|d| matches!(d, Declaration::Default { .. }))
+        {
+            let mut error = number_error();
+            error.category = "duplicate-default".into();
+            error.message = "duplicate default selector".into();
+            return Err(error);
+        }
+        if !self
+            .parsed
+            .declarations
+            .iter()
+            .any(|d| matches!(d, Declaration::Constant { name: existing, .. } if existing == name))
+        {
+            let mut error = number_error();
+            error.category = "default-target".into();
+            error.message = format!("default target '{name}' must name an existing constant");
+            return Err(error);
+        }
+        let mut declarations = self.parsed.declarations.clone();
+        declarations.push(Declaration::Default {
+            name: name.to_owned(),
+            name_span: Span::default(),
+            span: Span::default(),
+        });
+        check_declaration_budgets(&declarations, &limits)?;
+        let mut output = BoundedOutput::new(limits.max_output_bytes);
+        for declaration in &declarations {
+            canonical_decl(declaration, &mut output, &declarations);
+        }
+        if output.exceeded {
+            return Err(build_limit_error("canonical output limit exceeded"));
+        }
+        Self::parse_with_limits(&output.output, limits)
+    }
 }
 
 fn build_limit_error(message: &str) -> Error {
@@ -1280,6 +1355,15 @@ tuple_from!(4;0:A,1:B,2:C,3:D);
 /// Build a TLPS value from an owned Rust value.
 pub trait ToTlps {
     fn to_tlps(&self) -> Result<ParsedValue, Error>;
+
+    /// Portable type used when constructing a document from a native value.
+    /// Custom types may return their schema name or leave the type unknown.
+    fn type_expr() -> Option<TypeExpr>
+    where
+        Self: Sized,
+    {
+        None
+    }
 }
 
 impl ToTlps for ParsedValue {
@@ -1338,23 +1422,47 @@ impl ToTlps for str {
     }
 }
 impl ToTlps for String {
+    fn type_expr() -> Option<TypeExpr> {
+        Some(TypeExpr::Name("string".into()))
+    }
     fn to_tlps(&self) -> Result<ParsedValue, Error> {
         self.as_str().to_tlps()
     }
 }
 impl ToTlps for OwnedNumber {
+    fn type_expr() -> Option<TypeExpr> {
+        Some(TypeExpr::Name("number".into()))
+    }
     fn to_tlps(&self) -> Result<ParsedValue, Error> {
         Ok(ParsedValue::Number(self.as_str().to_owned()))
     }
 }
 impl ToTlps for bool {
+    fn type_expr() -> Option<TypeExpr> {
+        Some(TypeExpr::Name("bool".into()))
+    }
     fn to_tlps(&self) -> Result<ParsedValue, Error> {
         Ok(ParsedValue::Bool(*self))
     }
 }
-macro_rules! number_to {($($t:ty),*$(,)?)=>{$(impl ToTlps for $t{fn to_tlps(&self)->Result<ParsedValue,Error>{Ok(ParsedValue::Number(self.to_string()))}})*}}
-number_to!(i8, i16, i32, i64, u8, u16, u32, u64);
+macro_rules! number_to {($(($t:ty, $name:literal)),*$(,)?)=>{$(impl ToTlps for $t{
+    fn type_expr() -> Option<TypeExpr> { Some(TypeExpr::Name($name.into())) }
+    fn to_tlps(&self)->Result<ParsedValue,Error>{Ok(ParsedValue::Number(self.to_string()))}
+})*}}
+number_to!(
+    (i8, "int8"),
+    (i16, "int16"),
+    (i32, "int32"),
+    (i64, "int64"),
+    (u8, "uint8"),
+    (u16, "uint16"),
+    (u32, "uint32"),
+    (u64, "uint64")
+);
 impl ToTlps for f32 {
+    fn type_expr() -> Option<TypeExpr> {
+        Some(TypeExpr::Name("float32".into()))
+    }
     fn to_tlps(&self) -> Result<ParsedValue, Error> {
         if !self.is_finite() {
             return Err(number_error());
@@ -1363,6 +1471,9 @@ impl ToTlps for f32 {
     }
 }
 impl ToTlps for f64 {
+    fn type_expr() -> Option<TypeExpr> {
+        Some(TypeExpr::Name("float64".into()))
+    }
     fn to_tlps(&self) -> Result<ParsedValue, Error> {
         if !self.is_finite() {
             return Err(number_error());
@@ -1371,6 +1482,9 @@ impl ToTlps for f64 {
     }
 }
 impl<T: ToTlps> ToTlps for Option<T> {
+    fn type_expr() -> Option<TypeExpr> {
+        T::type_expr().map(|t| TypeExpr::Union(vec![t, TypeExpr::Name("null".into())]))
+    }
     fn to_tlps(&self) -> Result<ParsedValue, Error> {
         match self {
             Some(v) => v.to_tlps(),
@@ -1379,11 +1493,19 @@ impl<T: ToTlps> ToTlps for Option<T> {
     }
 }
 impl<T: ToTlps> ToTlps for Box<T> {
+    fn type_expr() -> Option<TypeExpr> {
+        T::type_expr()
+    }
     fn to_tlps(&self) -> Result<ParsedValue, Error> {
         self.as_ref().to_tlps()
     }
 }
 impl<T: ToTlps> ToTlps for Vec<T> {
+    fn type_expr() -> Option<TypeExpr> {
+        Some(TypeExpr::Array(Box::new(
+            T::type_expr().unwrap_or_else(|| TypeExpr::Name("any".into())),
+        )))
+    }
     fn to_tlps(&self) -> Result<ParsedValue, Error> {
         Ok(ParsedValue::Array(
             self.iter().map(ToTlps::to_tlps).collect::<Result<_, _>>()?,
@@ -1391,6 +1513,11 @@ impl<T: ToTlps> ToTlps for Vec<T> {
     }
 }
 impl<K: std::fmt::Display + Ord, V: ToTlps> ToTlps for std::collections::BTreeMap<K, V> {
+    fn type_expr() -> Option<TypeExpr> {
+        Some(TypeExpr::Map(Box::new(
+            V::type_expr().unwrap_or_else(|| TypeExpr::Name("any".into())),
+        )))
+    }
     fn to_tlps(&self) -> Result<ParsedValue, Error> {
         let mut entries = Vec::with_capacity(self.len());
         for (key, value) in self {
@@ -1400,6 +1527,11 @@ impl<K: std::fmt::Display + Ord, V: ToTlps> ToTlps for std::collections::BTreeMa
     }
 }
 impl<T: ToTlps, const N: usize> ToTlps for [T; N] {
+    fn type_expr() -> Option<TypeExpr> {
+        Some(TypeExpr::Array(Box::new(
+            T::type_expr().unwrap_or_else(|| TypeExpr::Name("any".into())),
+        )))
+    }
     fn to_tlps(&self) -> Result<ParsedValue, Error> {
         Ok(ParsedValue::Array(
             self.iter().map(ToTlps::to_tlps).collect::<Result<_, _>>()?,

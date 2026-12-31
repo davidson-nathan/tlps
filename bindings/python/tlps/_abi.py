@@ -187,6 +187,7 @@ declaration_dependency = bind("Declaration_DependencyAt", [P, SZ, C.POINTER(Text
 value_number = bind("Value_GetNumber", [P, C.POINTER(TextView)])
 value_key_at = bind("Value_KeyAt", [P, SZ, C.POINTER(TextView)])
 document_encode = bind("Document_EncodeOwned", [P, P, C.POINTER(P)])
+document_encode_default = bind("Document_EncodeWithDefault", [P, TextView, P, P, SZ, C.POINTER(SZ)])
 value_encode = bind("Value_EncodeOwned", [P, P, C.POINTER(P)])
 encoded_data = bind("EncodedBuffer_Data", [P, C.POINTER(ByteView)])
 encoded_release = bind("EncodedBuffer_Release", [P])

@@ -116,6 +116,7 @@ export class Document implements Disposable {
   readonly schema: Schema;
   value(name: string): Value;
   canonical(options?: CanonicalOptions): string;
+  canonicalWithDefault(name: string): string;
   close(): void;
   [Symbol.dispose](): void;
 }
@@ -170,6 +171,15 @@ export function parseStream(
   options?: ParseOptions,
 ): Promise<Document>;
 export function canonical(document: Document, options?: CanonicalOptions): string;
+export interface StringifyOptions {
+  name?: string;
+  type?: string;
+  default?: boolean;
+  maxDepth?: number;
+  maxOutputBytes?: number;
+}
+export function stringify(value: unknown, options?: StringifyOptions): string;
+export function stringifyDefault(name: string, value: unknown, options?: StringifyOptions): string;
 export interface NativeAbiInfo {
   readonly abiVersion: Readonly<{ major: number; minor: number }>;
   readonly languageContract: Readonly<{ major: number; minor: number }>;
@@ -186,6 +196,7 @@ export interface NativeAddon {
   parse(...args: unknown[]): unknown;
   parseCallback(...args: unknown[]): unknown;
   canonical(...args: unknown[]): unknown;
+  canonicalWithDefault(...args: unknown[]): unknown;
   close(...args: unknown[]): unknown;
   rootHandle(...args: unknown[]): unknown;
   source(...args: unknown[]): unknown;

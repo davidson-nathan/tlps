@@ -4,6 +4,7 @@
 #include <sstream>
 #include <string>
 #include <type_traits>
+#include <vector>
 
 int main()
 {
@@ -39,5 +40,12 @@ int main()
     std::istringstream stream("const streamed = 3;");
     const auto streamed = tlps::parse(stream);
     assert(streamed && tlps::find_value(streamed.Value(), "streamed"));
+    const std::vector<std::vector<std::string>> lists{{}, {"hello"}};
+    const auto selected = tlps::ToDefaultDocument(lists, "config");
+    assert(selected && selected.Value().DefaultName() == "config");
+    const auto source = selected.Value().Canonical();
+    assert(source && tlps::Parse(source.Value()));
+    const auto ordinary = tlps::ToDocument(lists, "config");
+    assert(ordinary && !ordinary.Value().DefaultName());
     return 0;
 }

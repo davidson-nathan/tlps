@@ -746,10 +746,30 @@ fn check_empty_inference(
     context: Option<&TypeExpr>,
     span: Span,
 ) -> Result<(), Error> {
+    if let Some(TypeExpr::Union(branches)) = context {
+        let mut failure = None;
+        for branch in branches {
+            if matches!(
+                (value, branch),
+                (
+                    ParsedValue::Array(_),
+                    TypeExpr::Array(_) | TypeExpr::Tuple(_)
+                ) | (ParsedValue::Object(_), TypeExpr::Map(_))
+            ) {
+                match check_empty_inference(value, Some(branch), span) {
+                    Ok(()) => return Ok(()),
+                    Err(error) => failure = Some(error),
+                }
+            }
+        }
+        if let Some(error) = failure {
+            return Err(error);
+        }
+    }
     match value {
         ParsedValue::Array(items) => {
             if items.is_empty() {
-                let allowed = matches!(context,Some(TypeExpr::Array(inner)) if !matches!(inner.as_ref(),TypeExpr::Name(n) if n=="any"))
+                let allowed = matches!(context, Some(TypeExpr::Array(_)))
                     || matches!(context, Some(TypeExpr::Tuple(_)));
                 if !allowed {
                     return Err(failure(
@@ -765,15 +785,19 @@ fn check_empty_inference(
                 } else {
                     None
                 };
-                for item in items {
-                    check_empty_inference(item, inner, span)?;
+                for (index, item) in items.iter().enumerate() {
+                    let item_type = match context {
+                        Some(TypeExpr::Tuple(types)) => types.get(index),
+                        _ => inner,
+                    };
+                    check_empty_inference(item, item_type, span)?;
                 }
             }
             Ok(())
         }
         ParsedValue::Object(entries) => {
             if entries.is_empty() {
-                let allowed = matches!(context,Some(TypeExpr::Map(inner)) if !matches!(inner.as_ref(),TypeExpr::Name(n) if n=="any"));
+                let allowed = matches!(context, Some(TypeExpr::Map(_)));
                 if !allowed {
                     return Err(failure(
                         "empty-inference",
@@ -794,12 +818,9 @@ fn check_empty_inference(
             }
             Ok(())
         }
-        ParsedValue::Struct { fields, .. } => {
-            for (_, item) in fields {
-                check_empty_inference(item, None, span)?;
-            }
-            Ok(())
-        }
+        // Struct fields are checked against their declared types by
+        // check_struct_values, which has access to the schema.
+        ParsedValue::Struct { .. } => Ok(()),
         _ => Ok(()),
     }
 }
@@ -1246,6 +1267,7 @@ fn check_struct_values(
                             format!("unknown field '{key}' in struct '{name}'"),
                         ));
                     }
+                    check_empty_inference(value, None, span)?;
                     continue;
                 };
                 if let Some(ty) = &field.ty {
@@ -1258,6 +1280,8 @@ fn check_struct_values(
                             format!("field '{key}' does not match its type"),
                         ));
                     }
+                } else {
+                    check_empty_inference(value, None, span)?;
                 }
                 check_struct_values(value, schemas, aliases, enums, unions, span, source)?;
             }

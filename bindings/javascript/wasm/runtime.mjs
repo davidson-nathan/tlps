@@ -14,13 +14,23 @@ export function loadBinding(options = {}) {
         // dependency prebundling in development servers.
         const moduleOptions =
           options.wasmBinary || options.locateFile
-            ? options
+            ? { ...options }
             : {
                 ...options,
                 wasmBinary: Uint8Array.from(atob(wasmBase64), (character) =>
                   character.charCodeAt(0),
                 ),
               };
+        // Support Emscripten builds that load through instantiateWasm and
+        // do not consume the wasmBinary module option.
+        if (moduleOptions.wasmBinary && !moduleOptions.instantiateWasm) {
+          const compiled = await WebAssembly.compile(moduleOptions.wasmBinary);
+          moduleOptions.instantiateWasm = (imports, receive) => {
+            const instance = new WebAssembly.Instance(compiled, imports);
+            receive(instance, compiled);
+            return instance.exports;
+          };
+        }
         const module = await createModule(moduleOptions);
         const binding = module.emnapiInit({ context: ctx });
         context = ctx;

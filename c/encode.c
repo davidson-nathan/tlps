@@ -1,7 +1,10 @@
 #include "internal.h"
+#include "number.h"
+#include "lexer/source.h"
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 static Tlps_EncodedBuffer *encoded_registry;
@@ -707,8 +710,278 @@ static Tlps_Status read_encode_options(const Tlps_EncodeOptions *options,
     return TLPS_STATUS_OK;
 }
 
+typedef struct NativeEncoding
+{
+    EncodeWriter *writer;
+    Tlps_TextView name;
+    const Tlps_NativeValue *ancestors[129];
+    size_t nodes;
+    size_t helpers;
+    size_t counter;
+    size_t type_nodes;
+    Tlps_Bool body;
+    Tlps_Bool select_default;
+} NativeEncoding;
+
+static const char *native_type_name(Tlps_TypeKind kind)
+{
+    switch (kind)
+    {
+    case TLPS_TYPE_ANY: return "any";
+    case TLPS_TYPE_NULL: return "null";
+    case TLPS_TYPE_BOOL: return "bool";
+    case TLPS_TYPE_STRING: return "string";
+    case TLPS_TYPE_NUMBER: return "number";
+    case TLPS_TYPE_INT8: return "int8";
+    case TLPS_TYPE_INT16: return "int16";
+    case TLPS_TYPE_INT32: return "int32";
+    case TLPS_TYPE_INT64: return "int64";
+    case TLPS_TYPE_UINT8: return "uint8";
+    case TLPS_TYPE_UINT16: return "uint16";
+    case TLPS_TYPE_UINT32: return "uint32";
+    case TLPS_TYPE_UINT64: return "uint64";
+    case TLPS_TYPE_FLOAT32: return "float32";
+    case TLPS_TYPE_FLOAT64: return "float64";
+    case TLPS_TYPE_ARRAY: return "array";
+    case TLPS_TYPE_MAP: return "map";
+    default: return NULL;
+    }
+}
+
+static Tlps_Bool native_text_valid(Tlps_TextView text, uint64_t limit)
+{
+    Tlps_ByteView bytes = {(const uint8_t *)text.data, text.length};
+    size_t invalid_offset = 0u;
+    return text.length <= limit && (text.length == 0u ||
+        (text.data != NULL && Tlps_Source_ValidateUtf8(bytes, &invalid_offset) == TLPS_STATUS_OK));
+}
+
+static void append_native_type(NativeEncoding *state, const Tlps_NativeType *type, size_t depth)
+{
+    EncodeWriter *writer = state->writer;
+    const char *name;
+    if (depth > writer->limits->max_type_depth || ++state->type_nodes > writer->limits->max_type_nodes)
+    {
+        writer_fail(writer, TLPS_STATUS_LIMIT_EXCEEDED);
+        return;
+    }
+    name = type == NULL ? "any" : native_type_name(type->kind);
+    if (name == NULL)
+    {
+        writer_fail(writer, TLPS_STATUS_INVALID_ARGUMENT);
+        return;
+    }
+    writer_append_cstr(writer, name);
+    if (type != NULL && (type->kind == TLPS_TYPE_ARRAY || type->kind == TLPS_TYPE_MAP))
+    {
+        writer_append_cstr(writer, "<");
+        append_native_type(state, type->element, depth + 1u);
+        writer_append_cstr(writer, ">");
+    }
+}
+
+static int native_key_compare(Tlps_TextView a, Tlps_TextView b)
+{
+    size_t length = a.length < b.length ? a.length : b.length;
+    int result = length == 0u ? 0 : memcmp(a.data, b.data, length);
+    if (result != 0) return result;
+    return a.length < b.length ? -1 : a.length > b.length ? 1 : 0;
+}
+
+static void append_native_value(NativeEncoding *state, const Tlps_NativeValue *value, size_t depth)
+{
+    EncodeWriter *writer = state->writer;
+    const Tlps_Limits *limits = writer->limits;
+    char helper[48];
+    if (writer->status != TLPS_STATUS_OK) return;
+    if (value == NULL)
+    {
+        writer_fail(writer, TLPS_STATUS_INVALID_ARGUMENT);
+        return;
+    }
+    if (depth >= sizeof(state->ancestors) / sizeof(state->ancestors[0]) ||
+        depth >= limits->max_depth || ++state->nodes > limits->max_value_nodes)
+    {
+        writer_fail(writer, TLPS_STATUS_LIMIT_EXCEEDED);
+        return;
+    }
+    for (size_t i = 0u; i < depth; ++i)
+    {
+        if (state->ancestors[i] == value)
+        {
+            writer_fail(writer, TLPS_STATUS_INVALID_ARGUMENT);
+            return;
+        }
+    }
+    state->ancestors[depth] = value;
+    switch (value->category)
+    {
+    case TLPS_VALUE_NULL:
+        if (state->body) writer_append_cstr(writer, "null");
+        return;
+    case TLPS_VALUE_BOOL:
+        if (state->body) writer_append_cstr(writer, value->boolean ? "true" : "false");
+        return;
+    case TLPS_VALUE_STRING:
+        if (!native_text_valid(value->text, limits->max_string_bytes))
+            writer_fail(writer, TLPS_STATUS_INVALID_INPUT);
+        else if (state->body) append_quoted_string(writer, value->text, TLPS_FALSE);
+        return;
+    case TLPS_VALUE_NUMBER:
+    {
+        Tlps_Status status = Tlps_Number_Validate(value->text, limits);
+        if (status != TLPS_STATUS_OK) writer_fail(writer, status);
+        else if (state->body) writer_append_view(writer, value->text);
+        return;
+    }
+    case TLPS_VALUE_ARRAY:
+    case TLPS_VALUE_OBJECT:
+        break;
+    default:
+        writer_fail(writer, TLPS_STATUS_INVALID_ARGUMENT);
+        return;
+    }
+    if (value->count > (value->category == TLPS_VALUE_ARRAY ? limits->max_array_entries : limits->max_map_entries))
+    {
+        writer_fail(writer, TLPS_STATUS_LIMIT_EXCEEDED);
+        return;
+    }
+    if (value->count == 0u)
+    {
+        Tlps_TextView candidate;
+        do
+        {
+            (void)snprintf(helper, sizeof(helper), "_tlpsEmpty%zu", ++state->counter);
+            candidate.data = helper;
+            candidate.length = strlen(helper);
+        } while (native_key_compare(candidate, state->name) == 0);
+        if (++state->helpers + 1u + (state->select_default ? 1u : 0u) > limits->max_declarations)
+        {
+            writer_fail(writer, TLPS_STATUS_LIMIT_EXCEEDED);
+            return;
+        }
+        if (state->body)
+            writer_append_cstr(writer, helper);
+        else
+        {
+            writer_append_cstr(writer, "const ");
+            writer_append_cstr(writer, helper);
+            writer_append_cstr(writer, value->category == TLPS_VALUE_ARRAY ? ": array<" : ": map<");
+            ++state->type_nodes; /* outer array or map */
+            append_native_type(state, value->element_type, 2u);
+            writer_append_cstr(writer, value->category == TLPS_VALUE_ARRAY ? "> = [];\n" : "> = {};\n");
+        }
+        return;
+    }
+    if (value->category == TLPS_VALUE_ARRAY)
+    {
+        if (value->items == NULL) { writer_fail(writer, TLPS_STATUS_INVALID_ARGUMENT); return; }
+        if (state->body) writer_append_cstr(writer, "[");
+        for (size_t i = 0u; i < value->count && writer->status == TLPS_STATUS_OK; ++i)
+        {
+            if (state->body && i != 0u) writer_append_cstr(writer, ", ");
+            append_native_value(state, value->items[i], depth + 1u);
+        }
+        if (state->body) writer_append_cstr(writer, "]");
+    }
+    else
+    {
+        uint64_t key_bytes = 0u;
+        if (value->entries == NULL) { writer_fail(writer, TLPS_STATUS_INVALID_ARGUMENT); return; }
+        if (state->body) writer_append_cstr(writer, "{");
+        for (size_t i = 0u; i < value->count && writer->status == TLPS_STATUS_OK; ++i)
+        {
+            Tlps_TextView key = value->entries[i].key;
+            if (!native_text_valid(key, limits->max_string_bytes) ||
+                (i != 0u && native_key_compare(value->entries[i - 1u].key, key) >= 0))
+            {
+                writer_fail(writer, TLPS_STATUS_INVALID_INPUT);
+                return;
+            }
+            if (key.length > limits->max_key_bytes - key_bytes)
+            {
+                writer_fail(writer, TLPS_STATUS_LIMIT_EXCEEDED);
+                return;
+            }
+            key_bytes += key.length;
+            if (state->body)
+            {
+                if (i != 0u) writer_append_cstr(writer, ", ");
+                append_object_key(writer, key);
+                writer_append_cstr(writer, ": ");
+            }
+            append_native_value(state, value->entries[i].value, depth + 1u);
+        }
+        if (state->body) writer_append_cstr(writer, "}");
+    }
+}
+
+static Tlps_Status encode_native_pass(EncodeWriter *writer, Tlps_TextView name,
+                                     const Tlps_NativeValue *value, Tlps_Bool select_default)
+{
+    NativeEncoding state;
+    memset(&state, 0, sizeof(state));
+    state.writer = writer;
+    state.name = name;
+    state.select_default = select_default;
+    append_native_value(&state, value, 0u);
+    if (writer->status != TLPS_STATUS_OK) return writer->status;
+    state.nodes = state.counter = state.helpers = 0u;
+    state.body = TLPS_TRUE;
+    writer_append_cstr(writer, "const ");
+    writer_append_view(writer, name);
+    writer_append_cstr(writer, " = ");
+    append_native_value(&state, value, 0u);
+    writer_append_cstr(writer, ";\n");
+    if (select_default)
+    {
+        writer_append_cstr(writer, "default ");
+        writer_append_view(writer, name);
+        writer_append_cstr(writer, ";\n");
+    }
+    return writer->status;
+}
+
+Tlps_Status Tlps_EncodeNativeValue(Tlps_TextView name, const Tlps_NativeValue *value,
+                                   Tlps_Bool select_default, const Tlps_EncodeOptions *options,
+                                   uint8_t *destination, size_t capacity, size_t *out_required)
+{
+    static const char *const type_words[] = {
+        "any", "null", "bool", "string", "number", "int8", "int16", "int32", "int64",
+        "uint8", "uint16", "uint32", "uint64", "float32", "float64", "array", "map", "tuple", "optional"
+    };
+    Tlps_Limits limits;
+    Tlps_EncodeOptions effective;
+    EncodeWriter writer;
+    Tlps_Status status;
+    if (out_required != NULL) *out_required = 0u;
+    if ((capacity != 0u && destination == NULL) || !is_identifier(name) || is_reserved_word(name) ||
+        (select_default != TLPS_FALSE && select_default != TLPS_TRUE))
+        return TLPS_STATUS_INVALID_ARGUMENT;
+    for (size_t i = 0u; i < sizeof(type_words) / sizeof(type_words[0]); ++i)
+        if (name.length == strlen(type_words[i]) && memcmp(name.data, type_words[i], name.length) == 0)
+            return TLPS_STATUS_INVALID_ARGUMENT;
+    (void)Tlps_Limits_Init(&limits);
+    if (name.length > limits.max_identifier_bytes) return TLPS_STATUS_LIMIT_EXCEEDED;
+    status = read_encode_options(options, &limits, &effective);
+    if (status != TLPS_STATUS_OK) return status;
+    memset(&writer, 0, sizeof(writer));
+    writer.limits = &limits;
+    writer.max_output = effective.max_output_bytes;
+    status = encode_native_pass(&writer, name, value, select_default);
+    if (status != TLPS_STATUS_OK) return status;
+    if (out_required != NULL) *out_required = writer.length;
+    if (destination == NULL && capacity == 0u) return TLPS_STATUS_OK;
+    if (capacity < writer.length) return TLPS_STATUS_BUFFER_TOO_SMALL;
+    writer.data = destination;
+    writer.capacity = capacity;
+    writer.length = 0u;
+    return encode_native_pass(&writer, name, value, select_default);
+}
+
 static Tlps_Status encode_document_into(const Tlps_Document *document,
                                         const Tlps_EncodeOptions *options,
+                                        const Tlps_TextView *selected_default,
                                         uint8_t *destination,
                                         size_t capacity,
                                         size_t *out_required)
@@ -736,6 +1009,26 @@ static Tlps_Status encode_document_into(const Tlps_Document *document,
         return status;
     }
     semantic = document->semantic;
+    if (selected_default != NULL)
+    {
+        Tlps_Bool found = TLPS_FALSE;
+        Tlps_Bool has_default = TLPS_FALSE;
+        if (selected_default->data == NULL || selected_default->length == 0u)
+            return TLPS_STATUS_INVALID_ARGUMENT;
+        for (size_t index = 0u; index < semantic->declaration_count; ++index)
+        {
+            const Tlps_SemanticDeclaration *declaration = semantic->declarations[index];
+            if (declaration->kind == TLPS_DECLARATION_CONST &&
+                declaration->name.length == selected_default->length &&
+                memcmp(declaration->name.data, selected_default->data, selected_default->length) == 0)
+                found = TLPS_TRUE;
+            if (declaration->kind == TLPS_DECLARATION_DEFAULT)
+                has_default = TLPS_TRUE;
+        }
+        if (!found) return TLPS_STATUS_NOT_FOUND;
+        if (!has_default && semantic->declaration_count >= document->limits.max_declarations)
+            return TLPS_STATUS_LIMIT_EXCEEDED;
+    }
     memset(&writer, 0, sizeof(writer));
     writer.limits = &document->limits;
     writer.document = document;
@@ -751,7 +1044,7 @@ static Tlps_Status encode_document_into(const Tlps_Document *document,
         {
             continue;
         }
-        if ((effective.flags & TLPS_ENCODE_FLAG_INCLUDE_DEFAULT) == 0u &&
+        if ((selected_default != NULL || (effective.flags & TLPS_ENCODE_FLAG_INCLUDE_DEFAULT) == 0u) &&
             declaration->kind == TLPS_DECLARATION_DEFAULT)
         {
             continue;
@@ -761,6 +1054,13 @@ static Tlps_Status encode_document_into(const Tlps_Document *document,
         {
             return writer.status;
         }
+    }
+    if (selected_default != NULL)
+    {
+        writer_append_cstr(&writer, "default ");
+        writer_append_view(&writer, *selected_default);
+        writer_append_cstr(&writer, ";\n");
+        if (writer.status != TLPS_STATUS_OK) return writer.status;
     }
     if (out_required != NULL)
     {
@@ -786,7 +1086,7 @@ static Tlps_Status encode_document_into(const Tlps_Document *document,
         {
             continue;
         }
-        if ((effective.flags & TLPS_ENCODE_FLAG_INCLUDE_DEFAULT) == 0u &&
+        if ((selected_default != NULL || (effective.flags & TLPS_ENCODE_FLAG_INCLUDE_DEFAULT) == 0u) &&
             declaration->kind == TLPS_DECLARATION_DEFAULT)
         {
             continue;
@@ -796,6 +1096,13 @@ static Tlps_Status encode_document_into(const Tlps_Document *document,
         {
             return writer.status;
         }
+    }
+    if (selected_default != NULL)
+    {
+        writer_append_cstr(&writer, "default ");
+        writer_append_view(&writer, *selected_default);
+        writer_append_cstr(&writer, ";\n");
+        if (writer.status != TLPS_STATUS_OK) return writer.status;
     }
     return TLPS_STATUS_OK;
 }
@@ -882,9 +1189,20 @@ Tlps_Status Tlps_Document_EncodeCanonical(const Tlps_Document *document,
 {
     return encode_document_into(document,
                                 options,
+                                NULL,
                                 destination,
                                 capacity,
                                 out_required);
+}
+
+Tlps_Status Tlps_Document_EncodeWithDefault(const Tlps_Document *document,
+                                            Tlps_TextView name,
+                                            const Tlps_EncodeOptions *options,
+                                            uint8_t *destination,
+                                            size_t capacity,
+                                            size_t *out_required)
+{
+    return encode_document_into(document, options, &name, destination, capacity, out_required);
 }
 
 Tlps_Status Tlps_Value_EncodeCanonical(const Tlps_Value *value,
@@ -953,7 +1271,7 @@ Tlps_Status Tlps_Document_EncodeOwned(const Tlps_Document *document,
     {
         return TLPS_STATUS_INVALID_HANDLE;
     }
-    status = encode_document_into(document, options, NULL, 0u, &required);
+    status = encode_document_into(document, options, NULL, NULL, 0u, &required);
     if (status != TLPS_STATUS_OK && status != TLPS_STATUS_BUFFER_TOO_SMALL)
     {
         return status;
@@ -969,7 +1287,7 @@ Tlps_Status Tlps_Document_EncodeOwned(const Tlps_Document *document,
     {
         return TLPS_STATUS_OUT_OF_MEMORY;
     }
-    status = encode_document_into(document, options, temporary, required, &required);
+    status = encode_document_into(document, options, NULL, temporary, required, &required);
     if (status != TLPS_STATUS_OK)
     {
         tlps_dealloc_raw(&document->allocator,

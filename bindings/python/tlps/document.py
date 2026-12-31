@@ -202,8 +202,19 @@ class Document:
     def to_python(self):
         return {name: self.value(name).to_python() for name in self.names}
 
-    def encode(self):
+    def encode(self, *, default_name=None):
         self._check()
+        if default_name is not None:
+            encoded = default_name.encode("utf-8")
+            storage = C.create_string_buffer(encoded)
+            name = a.TextView(C.cast(storage, C.c_void_p), len(encoded))
+            required = a.SZ()
+            a.check(a.document_encode_default(self._handle, name, None, None, 0, C.byref(required)),
+                    "encode document with default")
+            buffer = (a.U8 * required.value)()
+            a.check(a.document_encode_default(self._handle, name, None, buffer, len(buffer), C.byref(required)),
+                    "encode document with default")
+            return bytes(buffer)
         output = a.P()
         a.check(a.document_encode(self._handle, None, C.byref(output)), "encode document")
         try:

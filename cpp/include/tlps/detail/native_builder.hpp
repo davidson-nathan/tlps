@@ -73,8 +73,10 @@ struct NativeDocument
     NativeValue value;
     std::vector<NativeSchema> schemas;
     Limits limits;
+    bool selectDefault = false;
 };
 
+Result<Document, Diagnostic> BuildNativeDocument(NativeDocument document);
 Result<ValueView, Diagnostic> BuildNativeValue(NativeDocument document);
 
 } // namespace tlps::detail

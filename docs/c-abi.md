@@ -70,6 +70,21 @@ buffers with the matching allocator. In particular,
 `Tlps_Allocator_ReleaseBuffer`, while encoded buffers are released with
 `Tlps_EncodedBuffer_Release`.
 
+To select a default while encoding an existing document, call
+`Tlps_Document_EncodeWithDefault` with the name of an existing constant.
+It replaces any previous selector in the output and writes the selected
+declaration last. Query the required size with a null destination and zero
+capacity, then call again with a buffer of that size. A missing name returns
+`TLPS_STATUS_NOT_FOUND`. The source document remains unchanged.
+
+For native values, `Tlps_EncodeNativeValue` accepts a borrowed
+`Tlps_NativeValue` tree and a constant name. Set `select_default` to
+`TLPS_TRUE` to append the selector. Empty arrays and objects use the supplied
+`element_type`, or `any` when it is null. Represent null with
+`TLPS_VALUE_NULL` and an empty collection with its collection category and
+zero count. Map entries must have unique keys sorted by UTF-8 bytes.
+The same size-query and caller-buffer rules apply.
+
 ## Threading and reentrancy
 
 The ABI is synchronous and performs no background work:

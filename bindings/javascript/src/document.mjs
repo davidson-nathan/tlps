@@ -44,6 +44,9 @@ export class Document {
       ? native.canonical(this.handle)
       : native.canonical(this.handle, options);
   }
+  canonicalWithDefault(name) {
+    return native.canonicalWithDefault(this.handle, name);
+  }
   close() {
     if (this.#handle) native.close(this.#handle);
     this.#handle = null;

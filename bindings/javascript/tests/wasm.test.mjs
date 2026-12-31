@@ -7,6 +7,17 @@ await tlps.init({
   wasmBinary: await readFile(new URL("../wasm-dist/binding.wasm", import.meta.url)),
 });
 
+test("Wasm encodes native collections and selects a default", () => {
+  const source = tlps.stringifyDefault("config", { allow: [], dependencies: {} });
+  const document = tlps.parse(source);
+  try {
+    assert.equal(document.defaultName, "config");
+    assert.match(document.canonicalWithDefault("config"), /default config;\n$/);
+  } finally {
+    document.close();
+  }
+});
+
 test("Wasm parses, exposes values and closes documents", () => {
   const document = tlps.parse('const host = "localhost"; const port = 8080;');
   const port = document.value("port");

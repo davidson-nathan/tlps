@@ -335,6 +335,61 @@ static int test_control_byte_canonical_escape(void)
     return 0;
 }
 
+static int test_selected_default(void)
+{
+    const char source[] = "const first: array<any> = []; const second: map<any> = {}; default first;";
+    const char expected[] = "const first: array<any> = [];\nconst second: map<any> = {};\ndefault second;\n";
+    Tlps_Context* context = NULL;
+    Tlps_Document* document = NULL;
+    Tlps_TextView name = {"second", 6u};
+    Tlps_TextView missing = {"missing", 7u};
+    uint8_t output[sizeof(expected)];
+    size_t required = 0u;
+    CHECK(Tlps_Context_Create(NULL, &context) == TLPS_STATUS_OK);
+    CHECK(Tlps_Document_ParseMemory(context, (Tlps_ByteView){(const uint8_t*)source, strlen(source)},
+                                     NULL, &document, NULL) == TLPS_STATUS_OK);
+    CHECK(Tlps_Document_EncodeWithDefault(document, missing, NULL, NULL, 0u, &required) == TLPS_STATUS_NOT_FOUND);
+    CHECK(Tlps_Document_EncodeWithDefault(document, name, NULL, NULL, 0u, &required) == TLPS_STATUS_OK);
+    CHECK(required == sizeof(expected) - 1u);
+    CHECK(Tlps_Document_EncodeWithDefault(document, name, NULL, output, required - 1u, &required)
+          == TLPS_STATUS_BUFFER_TOO_SMALL);
+    CHECK(Tlps_Document_EncodeWithDefault(document, name, NULL, output, sizeof(output), &required) == TLPS_STATUS_OK);
+    CHECK(memcmp(output, expected, required) == 0);
+    CHECK(Tlps_Document_Release(document) == TLPS_STATUS_OK);
+    CHECK(Tlps_Context_Release(context) == TLPS_STATUS_OK);
+    return 0;
+}
+
+static int test_native_value(void)
+{
+    const Tlps_NativeType string_type = {TLPS_TYPE_STRING, NULL};
+    const Tlps_NativeValue empty_array = {TLPS_VALUE_ARRAY, TLPS_FALSE, {NULL, 0u}, NULL, NULL, 0u, &string_type};
+    const Tlps_NativeValue empty_map = {TLPS_VALUE_OBJECT, TLPS_FALSE, {NULL, 0u}, NULL, NULL, 0u, &string_type};
+    const Tlps_NativeEntry entries[] = {
+        {{"allow", 5u}, &empty_array}, {{"default", 7u}, &empty_map}, {{"dependencies", 12u}, &empty_map}
+    };
+    const Tlps_NativeValue root = {TLPS_VALUE_OBJECT, TLPS_FALSE, {NULL, 0u}, NULL, entries, 3u, NULL};
+    Tlps_NativeValue cycle = {TLPS_VALUE_ARRAY, TLPS_FALSE, {NULL, 0u}, NULL, NULL, 1u, NULL};
+    const Tlps_NativeValue* cycle_items[] = {&cycle};
+    Tlps_TextView name = {"config", 6u};
+    Tlps_Context* context = NULL;
+    Tlps_Document* document = NULL;
+    uint8_t output[512];
+    size_t required = 0u;
+    cycle.items = cycle_items;
+    CHECK(Tlps_EncodeNativeValue(name, &cycle, TLPS_TRUE, NULL, NULL, 0u, &required) == TLPS_STATUS_INVALID_ARGUMENT);
+    CHECK(Tlps_EncodeNativeValue(name, &root, TLPS_TRUE, NULL, NULL, 0u, &required) == TLPS_STATUS_OK);
+    CHECK(required < sizeof(output));
+    CHECK(Tlps_EncodeNativeValue(name, &root, TLPS_TRUE, NULL, output, required - 1u, &required)
+          == TLPS_STATUS_BUFFER_TOO_SMALL);
+    CHECK(Tlps_EncodeNativeValue(name, &root, TLPS_TRUE, NULL, output, sizeof(output), &required) == TLPS_STATUS_OK);
+    CHECK(Tlps_Context_Create(NULL, &context) == TLPS_STATUS_OK);
+    CHECK(Tlps_Document_ParseMemory(context, (Tlps_ByteView){output, required}, NULL, &document, NULL) == TLPS_STATUS_OK);
+    CHECK(Tlps_Document_Release(document) == TLPS_STATUS_OK);
+    CHECK(Tlps_Context_Release(context) == TLPS_STATUS_OK);
+    return 0;
+}
+
 int main(void)
 {
     CHECK(encode_matches("basic.tlps", "basic.expected.output") == 0);
@@ -348,5 +403,7 @@ int main(void)
     CHECK(encode_matches("numbers-and-keys.tlps", "numbers-and-keys.expected.output") == 0);
     CHECK(test_roundtrip_bounds_and_value_encoding() == 0);
     CHECK(test_control_byte_canonical_escape() == 0);
+    CHECK(test_selected_default() == 0);
+    CHECK(test_native_value() == 0);
     return 0;
 }

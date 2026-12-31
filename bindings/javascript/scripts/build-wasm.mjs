@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtemp, mkdir, copyFile, readFile } from "node:fs/promises";
+import { mkdtemp, mkdir, copyFile, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -25,6 +25,17 @@ const cbuild = path.join(work, "c");
 run("emcmake", ["cmake", "-S", path.join(repo, "c"), "-B", cbuild, ...["-DTLPS_BUILD_SHARED=OFF"]]);
 run("cmake", ["--build", cbuild, "--target", "tlps_c", "--parallel"]);
 const binding = path.join(work, "binding.mjs");
+// Some Emscripten releases no longer expose emnapi's decoder-view macro.
+// This build uses unshared WebAssembly memory, so a heap subarray is sufficient.
+const napiLibrary = path.join(work, "library_napi.js");
+const napiSource = await readFile(path.join(emnapi, "dist/library_napi.js"), "utf8");
+await writeFile(
+  napiLibrary,
+  napiSource.replaceAll(
+    "{{{ getUnsharedTextDecoderView('HEAPU8', 'ptr', 'end') }}}",
+    "HEAPU8.subarray(ptr, end)",
+  ),
+);
 run("emcc", [
   "-O2",
   "-DBUILDING_NODE_EXTENSION",
@@ -36,7 +47,7 @@ run("emcc", [
   ),
   path.join(cbuild, "libtlps_c.a"),
   "-L" + path.join(emnapi, "lib/wasm32-emscripten"),
-  "--js-library=" + path.join(emnapi, "dist/library_napi.js"),
+  "--js-library=" + napiLibrary,
   "-sWASM_BIGINT=1",
   "-sALLOW_MEMORY_GROWTH=1",
   "-sALLOW_TABLE_GROWTH=1",

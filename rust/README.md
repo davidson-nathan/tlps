@@ -55,6 +55,24 @@ conversions. `Document::with_value` validates a converted value against the
 document's schemas, applies configured value and output budgets, and returns a
 new document without mutating the source document.
 
+Use `with_native_value` to infer a portable type for native collections,
+including empty vectors and maps. Use `with_default_value` to add the value
+and select it explicitly, or `with_default` to select an existing constant.
+The selector must be unique and is emitted last.
+
+```rust
+use tlps::{Document, Limits};
+
+let config = vec![Vec::<String>::new(), vec!["hello".to_owned()]];
+let doc = Document::parse("")?
+    .with_default_value("config", &config, Limits::default())?;
+let source = doc.canonical()?;
+# Ok::<(), tlps::Error>(())
+```
+
+Custom `ToTlps` implementations can provide `type_expr` to describe their
+portable type. Unknown collection element types use `any`.
+
 ## Limits and diagnostics
 
 `Limits` configures input, output, token, declaration, depth, collection,

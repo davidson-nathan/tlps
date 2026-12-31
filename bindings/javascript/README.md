@@ -25,6 +25,23 @@ try {
 
 Use `document.value("port")` to access a declaration by name. For canonical TLPS output, call `document.canonical()`.
 
+## Encoding
+
+```js
+import { stringify, stringifyDefault } from "@nathansan/tlps";
+
+const source = stringifyDefault("config", { allow: [], dependencies: {} });
+const ordinary = stringify({ enabled: true }, { name: "config" });
+const typed = stringifyDefault("allow", [], { type: "array<string>" });
+```
+
+`stringify` encodes one named constant without a default selector unless
+`default: true` is supplied. Empty collections use `any` when element types
+are unknown. A `type` expression can specify the named value's TLPS type.
+Nested empty collections may introduce helper constants. Use
+`document.canonicalWithDefault("config")` to select an existing constant
+while encoding a parsed document.
+
 ## TypeScript validation
 
 Use codecs to decode values into a typed object:

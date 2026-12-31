@@ -135,10 +135,10 @@ Declaration MakeSchema(const NativeSchema& schema)
 
 } // namespace
 
-Result<ValueView, Diagnostic> BuildNativeValue(NativeDocument native)
+Result<Document, Diagnostic> BuildNativeDocument(NativeDocument native)
 {
     std::vector<Declaration> declarations;
-    declarations.reserve(native.schemas.size() + 1);
+    declarations.reserve(native.schemas.size() + 2);
     for (const auto& schema : native.schemas)
         declarations.push_back(MakeSchema(schema));
 
@@ -148,21 +148,37 @@ Result<ValueView, Diagnostic> BuildNativeValue(NativeDocument native)
     constant.type = MakeType(native.valueType);
     constant.values.push_back(MakeValue(native.value));
     declarations.push_back(std::move(constant));
+    if (native.selectDefault)
+    {
+        Declaration selector;
+        selector.kind = DeclarationKind::Default;
+        selector.name = declarations.back().name;
+        declarations.push_back(std::move(selector));
+    }
 
     CheckedBudget budget(native.limits);
     auto resolved = resolver::Resolve(declarations, {}, budget);
     if (!resolved.diagnostics.empty())
-        return Result<ValueView, Diagnostic>::Failure(std::move(resolved.diagnostics.front()));
+        return Result<Document, Diagnostic>::Failure(std::move(resolved.diagnostics.front()));
 
     Document document = NativeDocumentFactory::MakeDocument(std::move(resolved.storage));
     const auto canonical = document.Canonical();
     if (!canonical)
-        return Result<ValueView, Diagnostic>::Failure(canonical.Error());
+        return Result<Document, Diagnostic>::Failure(canonical.Error());
     if (canonical.Value().size() > native.limits.maxInputBytes)
-        return Result<ValueView, Diagnostic>::Failure(Diagnostic{
+        return Result<Document, Diagnostic>::Failure(Diagnostic{
             ErrorCode::InputLimit, {}, "maximum conversion input size exceeded", {}, DiagnosticSeverity::Error, "$"
         });
-    const auto value = document.FindValue(declarations.back().name);
+    return Result<Document, Diagnostic>::Success(std::move(document));
+}
+
+Result<ValueView, Diagnostic> BuildNativeValue(NativeDocument native)
+{
+    const std::string name = native.valueName;
+    auto document = BuildNativeDocument(std::move(native));
+    if (!document)
+        return Result<ValueView, Diagnostic>::Failure(document.Error());
+    const auto value = document.Value().FindValue(name);
     if (!value)
         return Result<ValueView, Diagnostic>::Failure(Diagnostic{
             ErrorCode::InvalidAccess, {}, "native value was not retained", {}, DiagnosticSeverity::Error, "$"

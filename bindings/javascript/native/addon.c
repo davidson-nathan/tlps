@@ -965,6 +965,56 @@ static napi_value canonical_document(napi_env env, napi_callback_info info)
     return status == TLPS_STATUS_OK ? result : throw_status(env, status);
 }
 
+static napi_value canonical_with_default(napi_env env, napi_callback_info info)
+{
+    size_t argc = 2u, length = 0u, required = 0u;
+    napi_value argv[2], external, result;
+    TlpsNapiDocumentHandle* handle = NULL;
+    Tlps_TextView name;
+    Tlps_Status status;
+    bool tagged = false;
+    char* text;
+    uint8_t* output;
+    if (napi_get_cb_info(env, info, &argc, argv, NULL, NULL) != napi_ok || argc != 2u
+        || napi_check_object_type_tag(env, argv[0], &tlps_napi_document_tag, &tagged) != napi_ok || !tagged
+        || napi_get_named_property(env, argv[0], "_handle", &external) != napi_ok
+        || napi_get_value_external(env, external, (void**)&handle) != napi_ok || handle == NULL
+        || handle->document == NULL || handle->closed
+        || napi_get_value_string_utf8(env, argv[1], NULL, 0u, &length) != napi_ok || length == SIZE_MAX)
+    {
+        napi_throw_type_error(env, NULL, "canonicalWithDefault expects a document and name");
+        return NULL;
+    }
+    text = (char*)malloc(length + 1u);
+    if (text == NULL) return throw_status(env, TLPS_STATUS_OUT_OF_MEMORY);
+    if (napi_get_value_string_utf8(env, argv[1], text, length + 1u, &length) != napi_ok)
+    {
+        free(text);
+        return NULL;
+    }
+    name.data = text;
+    name.length = length;
+    status = Tlps_Document_EncodeWithDefault(handle->document, name, NULL, NULL, 0u, &required);
+    if (status != TLPS_STATUS_OK)
+    {
+        free(text);
+        return throw_status(env, status);
+    }
+    output = (uint8_t*)malloc(required == 0u ? 1u : required);
+    if (output == NULL)
+    {
+        free(text);
+        return throw_status(env, TLPS_STATUS_OUT_OF_MEMORY);
+    }
+    status = Tlps_Document_EncodeWithDefault(handle->document, name, NULL, output, required, &required);
+    free(text);
+    if (status == TLPS_STATUS_OK)
+        status = napi_create_string_utf8(env, (const char*)output, required, &result) == napi_ok
+                     ? TLPS_STATUS_OK : TLPS_STATUS_INTERNAL_ERROR;
+    free(output);
+    return status == TLPS_STATUS_OK ? result : throw_status(env, status);
+}
+
 static napi_value close_document(napi_env env, napi_callback_info info)
 {
     size_t argc = 1u;
@@ -1202,6 +1252,7 @@ static napi_value initialize(napi_env env, napi_value exports)
            {"parse", NULL, parse_document, NULL, NULL, NULL, napi_default, NULL},
            {"parseCallback", NULL, parse_callback, NULL, NULL, NULL, napi_default, NULL},
            {"canonical", NULL, canonical_document, NULL, NULL, NULL, napi_default, NULL},
+           {"canonicalWithDefault", NULL, canonical_with_default, NULL, NULL, NULL, napi_default, NULL},
            {"root", NULL, document_root, NULL, NULL, NULL, napi_default, NULL},
            {"close", NULL, close_document, NULL, NULL, NULL, napi_default, NULL},
            {"createContext", NULL, create_context, NULL, NULL, NULL, napi_default, NULL},

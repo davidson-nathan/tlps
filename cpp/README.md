@@ -81,6 +81,12 @@ unknown fields, and variant selection, and reports errors with a structured
 value path. `ToValue` constructs and validates semantic values and schemas
 before canonical encoding; it does not concatenate TLPS source text.
 
+Use `ToDocument(value, "config")` to construct a named document without a
+default selector. `ToDefaultDocument(value, "config")` constructs the same
+document with a final `default config;` declaration. Both return a
+`Result<Document, Diagnostic>` and use the same typed conversion and limits
+as `ToValue`. Call `Canonical()` on the successful document to obtain TLPS.
+
 `Document`, `ValueView`, and `SchemaView` retain immutable shared storage.
 Views remain backed by the document data after the original `Document` is
 moved or destroyed. Canonical output is available as a string or through an

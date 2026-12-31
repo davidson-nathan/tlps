@@ -1,5 +1,5 @@
 use tlps::{
-    DecodeContext, Document, EnumDecoder, ErrorKind, FromTlps, OwnedNumber, ParsedValue,
+    DecodeContext, Document, EnumDecoder, ErrorKind, FromTlps, Limits, OwnedNumber, ParsedValue,
     StructDecoder, StructEncoder, ToTlps, TypeExpr, UnionDecoder,
 };
 
@@ -622,4 +622,37 @@ fn conversion_failure_drops_temporary_collection_values() {
             .unwrap_err();
     assert_eq!(error.category, "numeric-range");
     assert_eq!(DROPS.load(std::sync::atomic::Ordering::SeqCst), 1);
+}
+
+#[test]
+fn native_default_collections_round_trip() {
+    let original = vec![Vec::<String>::new(), vec!["hello".to_owned()]];
+    let doc = Document::parse("")
+        .unwrap()
+        .with_default_value("config", &original, Limits::default())
+        .unwrap();
+    let source = doc.canonical().unwrap();
+    assert!(source.contains("array<array<string>>"));
+    let reparsed = Document::parse(&source).unwrap();
+    let value = reparsed.default_value().unwrap();
+    let decoded = <Vec<Vec<String>> as FromTlps>::from_tlps(value, &DecodeContext::root()).unwrap();
+    assert_eq!(decoded, original);
+    assert!(doc.with_default("config", Limits::default()).is_err());
+    assert!(Document::parse("const x = 1;")
+        .unwrap()
+        .with_default("missing", Limits::default())
+        .is_err());
+    let empty = std::collections::BTreeMap::<String, ParsedValue>::new();
+    let doc = Document::parse("")
+        .unwrap()
+        .with_default_value("config", &empty, Limits::default())
+        .unwrap();
+    assert!(doc.canonical().unwrap().contains("map<any>"));
+    assert!(Document::parse(&doc.canonical().unwrap()).is_ok());
+    let optional = vec![Some(Vec::<String>::new()), None];
+    let doc = Document::parse("")
+        .unwrap()
+        .with_default_value("config", &optional, Limits::default())
+        .unwrap();
+    assert!(Document::parse(&doc.canonical().unwrap()).is_ok());
 }

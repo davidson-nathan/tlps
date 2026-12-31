@@ -9,6 +9,7 @@ export { Schema, Type, Declaration, Field, EnumMember } from "./schema.mjs";
 export { Value, ABSENT } from "./value.mjs";
 export { Document } from "./document.mjs";
 export { toJS } from "./convert.mjs";
+export { stringify, stringifyDefault } from "./encode.mjs";
 export { t, decodeTyped } from "./codec.mjs";
 export {
   isAbsent,

@@ -1652,12 +1652,14 @@ template <typename T> Result<T, Diagnostic> DecodeNativeImpl(ValueView value, Co
 }
 
 template <typename T>
-Result<ValueView, Diagnostic> ToValueImpl(const T& value, std::string_view name, ConversionOptions options)
+Result<Document, Diagnostic> ToDocumentImpl(
+    const T& value, std::string_view name, bool selectDefault, ConversionOptions options
+)
 {
     using U = std::remove_cvref_t<T>;
-    const std::string valueName = name.empty() ? "value" : std::string(name);
+    const std::string valueName(name);
     if (!IsIdentifier(valueName))
-        return Result<ValueView, Diagnostic>::Failure(
+        return Result<Document, Diagnostic>::Failure(
             ConversionError(ErrorCode::Syntax, "conversion name must be a non-reserved TLPS identifier")
         );
     ConversionBudget budget(options.limits);
@@ -1665,22 +1667,38 @@ Result<ValueView, Diagnostic> ToValueImpl(const T& value, std::string_view name,
     types.reservedName = valueName;
     auto valueType = BuildNativeType<U>(budget, types);
     if (types.error)
-        return Result<ValueView, Diagnostic>::Failure(std::move(*types.error));
+        return Result<Document, Diagnostic>::Failure(std::move(*types.error));
     auto nativeValue = EncodeNative(value, budget, types);
     if (!nativeValue)
-        return Result<ValueView, Diagnostic>::Failure(nativeValue.Error());
+        return Result<Document, Diagnostic>::Failure(nativeValue.Error());
     if (types.error)
-        return Result<ValueView, Diagnostic>::Failure(std::move(*types.error));
+        return Result<Document, Diagnostic>::Failure(std::move(*types.error));
 
     detail::NativeDocument document;
     document.valueName = valueName;
     document.valueType = std::move(valueType);
     document.value = std::move(nativeValue.Value());
     document.limits = options.limits;
+    document.selectDefault = selectDefault;
     document.schemas.reserve(types.declarationOrder.size());
     for (const std::size_t index : types.declarationOrder)
         document.schemas.push_back(std::move(types.schemas[index]));
-    return detail::BuildNativeValue(std::move(document));
+    return detail::BuildNativeDocument(std::move(document));
+}
+
+template <typename T>
+Result<ValueView, Diagnostic> ToValueImpl(const T& value, std::string_view name, ConversionOptions options)
+{
+    const std::string valueName = name.empty() ? "value" : std::string(name);
+    auto document = ToDocumentImpl(value, valueName, false, options);
+    if (!document)
+        return Result<ValueView, Diagnostic>::Failure(document.Error());
+    const auto result = document.Value().FindValue(valueName);
+    if (!result)
+        return Result<ValueView, Diagnostic>::Failure(
+            ConversionError(ErrorCode::InvalidAccess, "native value was not retained")
+        );
+    return Result<ValueView, Diagnostic>::Success(*result);
 }
 
 template <typename... Values> struct DefaultVariantTraits
@@ -1777,6 +1795,40 @@ Result<ValueView, Diagnostic> ToValue(const T& value, std::string_view name = "v
             detail::ConversionError(ErrorCode::ConversionFailure, "user conversion customization failed", {}, "$")
         );
     }
+}
+
+// Construct a named document. The default selector is emitted only on request.
+template <typename T>
+Result<Document, Diagnostic> ToDocument(
+    const T& value, std::string_view name, bool selectDefault = false, ConversionOptions options = {}
+)
+{
+    try
+    {
+        return detail::ToDocumentImpl(value, name, selectDefault, options);
+    }
+    catch (const std::bad_alloc&)
+    {
+        throw;
+    }
+    catch (const std::exception& exception)
+    {
+        return Result<Document, Diagnostic>::Failure(detail::ConversionError(
+            ErrorCode::ConversionFailure, std::string("user conversion customization failed: ") + exception.what()
+        ));
+    }
+    catch (...)
+    {
+        return Result<Document, Diagnostic>::Failure(
+            detail::ConversionError(ErrorCode::ConversionFailure, "user conversion customization failed")
+        );
+    }
+}
+
+template <typename T>
+Result<Document, Diagnostic> ToDefaultDocument(const T& value, std::string_view name, ConversionOptions options = {})
+{
+    return ToDocument(value, name, true, options);
 }
 
 template <typename T> Result<T, Diagnostic> from_value(ValueView value, ConversionOptions options = {})

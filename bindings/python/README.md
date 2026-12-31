@@ -46,3 +46,24 @@ with Context() as context:
 
 `Document.to_python()` converts the complete document to a Python mapping.
 `decode` also supports standard typing containers.
+
+## Encoding
+
+```python
+from dataclasses import dataclass
+from tlps import dumps, dumps_default
+
+@dataclass
+class Config:
+    allow: list[str]
+    dependencies: dict[str, str]
+
+source = dumps_default("config", Config([], {}))
+ordinary = dumps({"enabled": True}, name="config")
+```
+
+`dumps` encodes one named constant. `dumps_default` also selects it as the
+default. Dataclass field hints and the optional `type_hint` argument supply
+element types for empty collections. Unknown element types use `any`.
+Nested empty collections may introduce helper constants. To select a default
+when re-encoding an existing document, use `document.encode(default_name="config")`.

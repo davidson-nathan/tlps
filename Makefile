@@ -115,7 +115,7 @@ test-bindings-python: build-c-shared
 	PYTHONPATH=bindings/python python3 -B -m unittest discover -s bindings/python/tests -t bindings/python -v
 
 test-bindings-js: build-bindings-js
-	node --test bindings/javascript/tests/abi.test.mjs bindings/javascript/tests/build-prebuild.test.mjs bindings/javascript/tests/convert.test.mjs bindings/javascript/tests/errors.test.mjs bindings/javascript/tests/lifecycle.test.mjs bindings/javascript/tests/native-loader.test.mjs bindings/javascript/tests/numbers.test.mjs
+	node --test bindings/javascript/tests/abi.test.mjs bindings/javascript/tests/build-prebuild.test.mjs bindings/javascript/tests/convert.test.mjs bindings/javascript/tests/encode.test.mjs bindings/javascript/tests/errors.test.mjs bindings/javascript/tests/lifecycle.test.mjs bindings/javascript/tests/native-loader.test.mjs bindings/javascript/tests/numbers.test.mjs
 	node --test bindings/javascript/tests/spec.test.mjs
 
 test-bindings-js-native: build-bindings-js
