@@ -325,7 +325,8 @@ func (d *documentDecoder) extractErrorContext(pos lexer.Position) string {
 }
 
 func (d *documentDecoder) setNull(pos lexer.Position, span SourceSpan, rv reflect.Value) error {
-	if rv.Kind() == reflect.Pointer || rv.Kind() == reflect.Interface {
+	if rv.Kind() == reflect.Pointer || rv.Kind() == reflect.Interface ||
+		rv.Kind() == reflect.Map || rv.Kind() == reflect.Slice {
 		rv.Set(reflect.Zero(rv.Type()))
 		return nil
 	}

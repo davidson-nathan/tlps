@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"math"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -941,5 +942,207 @@ func TestMarshalIndentWithLimitsChecksReindentedOutputBeforeAllocation(t *testin
 	limits.MaxOutputBytes = int64(len(data))
 	if _, err := MarshalIndentWithLimits(value, "prefix", "  ", limits); err == nil {
 		t.Fatal("reindented output beyond the boundary was accepted")
+	}
+}
+
+func TestMarshalDefaultCollections(t *testing.T) {
+	type item struct {
+		Names []string          `tlps:"names"`
+		Meta  map[string]string `tlps:"meta"`
+	}
+	type config struct {
+		Dependencies map[string]string  `tlps:"dependencies"`
+		Allow        []string           `tlps:"allow"`
+		Items        []item             `tlps:"items"`
+		Matrix       [][]string         `tlps:"matrix"`
+		Maps         []map[string][]int `tlps:"maps"`
+		AnyMap       map[string]any     `tlps:"anyMap"`
+		AnyList      []any              `tlps:"anyList"`
+		NilMap       map[string]string  `tlps:"nilMap"`
+		NilList      []string           `tlps:"nilList"`
+	}
+	want := config{
+		Dependencies: map[string]string{}, Allow: []string{},
+		Items:  []item{{Names: []string{}, Meta: map[string]string{}}},
+		Matrix: [][]string{{}, {"x"}, nil},
+		Maps:   []map[string][]int{{"empty": {}, "nil": nil}, {}},
+		AnyMap: map[string]any{}, AnyList: []any{},
+	}
+	data, err := MarshalDefault("config", want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Parse(data); err != nil {
+		t.Fatalf("Parse: %v\n%s", err, data)
+	}
+	var got config
+	if err := UnmarshalDefault(data, &got); err != nil {
+		t.Fatalf("UnmarshalDefault: %v\n%s", err, data)
+	}
+	if !reflect.DeepEqual(want, got) {
+		t.Fatalf("round trip: got %#v, want %#v\n%s", got, want, data)
+	}
+	again, err := MarshalDefault("config", want)
+	if err != nil || !bytes.Equal(data, again) {
+		t.Fatalf("non-deterministic: %v\n%s\n%s", err, data, again)
+	}
+	if !strings.HasSuffix(string(data), "default config;\n") {
+		t.Fatalf("missing final default: %s", data)
+	}
+	for _, fragment := range []string{"array<string>", "map<string>", "array<any>", "map<any>", "nilMap: null", "nilList: null"} {
+		if !strings.Contains(string(data), fragment) {
+			t.Errorf("missing %q in %s", fragment, data)
+		}
+	}
+}
+
+func TestMarshalDefaultNamesAndBuilder(t *testing.T) {
+	b := NewBuilder()
+	if err := b.Const("config", map[string]any{"default": []string{}, "const": map[string]int{}, "bad key": true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Const("_tlpsEmpty1", 42); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Default("missing"); err == nil {
+		t.Fatal("accepted missing default")
+	}
+	if err := b.Default("config"); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Default("_tlpsEmpty1"); err == nil {
+		t.Fatal("accepted duplicate default")
+	}
+	doc, err := b.Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := doc.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fragment := range []string{`"default":`, `"const":`, `"bad key":`, "const _tlpsEmpty1 = 42;"} {
+		if !strings.Contains(string(data), fragment) {
+			t.Errorf("missing %q in %s", fragment, data)
+		}
+	}
+	if _, err := Parse(data); err != nil {
+		t.Fatal(err)
+	}
+	plain, err := Marshal(map[string]any{"config": []string{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(plain), "default ") {
+		t.Fatalf("unexpected default: %s", plain)
+	}
+	if _, err := Parse(plain); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := MarshalDefault("default", 1); err == nil {
+		t.Fatal("accepted invalid name")
+	}
+}
+
+func TestMarshalEmptyCollectionLimitsAndCycles(t *testing.T) {
+	type node struct {
+		Next  *node
+		Empty []string
+	}
+	n := &node{Empty: []string{}}
+	n.Next = n
+	if _, err := MarshalDefault("config", n); err == nil {
+		t.Fatal("accepted cycle")
+	}
+	var cycle any
+	cycle = &cycle
+	if _, err := MarshalDefault("config", map[string]any{"cycle": cycle}); err == nil {
+		t.Fatal("accepted interface cycle")
+	}
+	limits := DefaultLimits()
+	limits.MaxDeclarations = 1
+	b := NewBuilderWithLimits(limits)
+	if err := b.Const("config", struct{ Empty []string }{[]string{}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.Build(); err == nil {
+		t.Fatal("helper bypassed declaration limit")
+	}
+	limits = DefaultLimits()
+	limits.MaxOutputBytes = 20
+	b = NewBuilderWithLimits(limits)
+	if err := b.Const("config", struct{ Empty []string }{[]string{}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.Build(); err == nil {
+		t.Fatal("helper bypassed output limit")
+	}
+}
+
+func TestMarshalDefaultPointersInInterfaces(t *testing.T) {
+	type item struct {
+		Values []string
+	}
+	value := &item{Values: []string{}}
+	data, err := MarshalDefault("config", map[string]any{"item": value})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	if err := UnmarshalDefault(data, &got); err != nil {
+		t.Fatalf("%v\n%s", err, data)
+	}
+}
+
+func TestMarshalDefaultKeywordAndControlKeys(t *testing.T) {
+	keys := []string{"const", "struct", "type", "enum", "default", "true", "false", "null", "bad key", "control\x01", "quote\""}
+	want := make(map[string]string, len(keys))
+	for _, key := range keys {
+		want[key] = "value"
+	}
+	data, err := MarshalDefault("config", want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range keys[:8] {
+		if !strings.Contains(string(data), strconv.Quote(key)+":") {
+			t.Errorf("keyword %q was not quoted: %s", key, data)
+		}
+	}
+	var got map[string]string
+	if err := UnmarshalDefault(data, &got); err != nil {
+		t.Fatalf("%v\n%s", err, data)
+	}
+	if !reflect.DeepEqual(want, got) {
+		t.Fatalf("got %#v, want %#v", got, want)
+	}
+}
+
+func TestMarshalDefaultNilAndEmptyRoots(t *testing.T) {
+	for _, want := range [][]string{nil, {}, {"one"}} {
+		data, err := MarshalDefault("config", want)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		if err := UnmarshalDefault(data, &got); err != nil {
+			t.Fatalf("%v\n%s", err, data)
+		}
+		if !reflect.DeepEqual(want, got) {
+			t.Fatalf("got %#v, want %#v\n%s", got, want, data)
+		}
+	}
+	for _, want := range []map[string]string{nil, {}, {"a": "b"}} {
+		data, err := MarshalDefault("config", want)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got map[string]string
+		if err := UnmarshalDefault(data, &got); err != nil {
+			t.Fatalf("%v\n%s", err, data)
+		}
+		if !reflect.DeepEqual(want, got) {
+			t.Fatalf("got %#v, want %#v\n%s", got, want, data)
+		}
 	}
 }

@@ -229,6 +229,20 @@ func Marshal(v any) ([]byte, error) {
 	return MarshalWithLimits(v, DefaultLimits())
 }
 
+// MarshalDefault encodes v as a named constant and selects it as the
+// document's default value. Unlike Marshal, v may be any supported value.
+func MarshalDefault(name string, v any) ([]byte, error) {
+	b := NewBuilder()
+	if err := b.Const(name, v); err != nil {
+		return nil, encodingDiagnostic(err)
+	}
+	if err := b.Default(name); err != nil {
+		return nil, encodingDiagnostic(err)
+	}
+	data, err := b.marshal()
+	return data, encodingDiagnostic(err)
+}
+
 // MarshalWithLimits returns the canonical TLPS encoding of v while enforcing
 // the supplied output, traversal, collection, and string limits.
 func MarshalWithLimits(v any, limits Limits) ([]byte, error) {
@@ -247,14 +261,15 @@ func MarshalWithLimits(v any, limits Limits) ([]byte, error) {
 	}
 
 	buf := newOutputBuffer(limits.MaxOutputBytes)
-	if err := marshalTopLevel(rv, buf, newMarshalStateWithLimits(limits)); err != nil {
+	state := newMarshalStateWithLimits(limits)
+	if err := marshalTopLevel(rv, buf, state); err != nil {
 		return nil, encodingDiagnostic(err)
 	}
-	if err := buf.Err(); err != nil {
+	data, err := state.finish(buf)
+	if err != nil {
 		return nil, encodingDiagnostic(err)
 	}
-
-	return append([]byte(nil), buf.Bytes()...), nil
+	return data, nil
 }
 
 // MarshalIndent returns a deterministic TLPS encoding. The prefix and indent
@@ -599,6 +614,10 @@ func writeValueRecordAt(buf *outputBuffer, value *valueRecord, level int, limits
 		_, _ = buf.WriteString("null")
 		return nil
 	}
+	if value.reference != "" && value.referenceTarget != nil {
+		_, _ = buf.WriteString(value.reference)
+		return nil
+	}
 	switch value.kind {
 	case valueNull:
 		_, _ = buf.WriteString("null")
@@ -748,12 +767,32 @@ func (b *Builder) Default(name string) error {
 
 // Build returns the parsed document represented by the builder.
 func (b *Builder) Build() (*Document, error) {
+	data, err := b.marshal()
+	if err != nil {
+		return nil, err
+	}
+	return ParseWithLimits(data, normalizeLimits(b.limits))
+}
+
+func (b *Builder) marshal() ([]byte, error) {
 	limits := b.limits
 	if limits.MaxOutputBytes == 0 {
 		limits = DefaultLimits()
 	}
 	buf := newOutputBuffer(normalizeLimits(limits).MaxOutputBytes)
 	state := newMarshalStateWithLimits(normalizeLimits(limits))
+	if len(b.values) > state.limits.MaxDeclarations {
+		return nil, encodingLimit("declaration limit exceeded")
+	}
+	if b.defaultName != "" {
+		if len(b.values) >= state.limits.MaxDeclarations {
+			return nil, encodingLimit("declaration limit exceeded")
+		}
+		state.declarations++ // The default declaration also counts toward the limit.
+	}
+	for _, value := range b.values {
+		state.reserveName(value.name)
+	}
 	for _, value := range b.values {
 		if err := writeConst(value.name, reflect.ValueOf(value.value), buf, state); err != nil {
 			return nil, err
@@ -765,7 +804,7 @@ func (b *Builder) Build() (*Document, error) {
 	if err := buf.Err(); err != nil {
 		return nil, err
 	}
-	return ParseWithLimits(buf.Bytes(), normalizeLimits(limits))
+	return state.finish(buf)
 }
 
 // Decoder reads and decodes .tlps values from an input stream.
@@ -1027,14 +1066,125 @@ type marshalReference struct {
 }
 
 type marshalState struct {
-	active map[marshalReference]struct{}
-	limits Limits
-	budget *traversalBudget
+	active       map[marshalReference]struct{}
+	limits       Limits
+	budget       *traversalBudget
+	names        map[string]struct{}
+	helpers      *outputBuffer
+	nextHelper   int
+	declarations int
+	typeNodes    int
 }
 
 func newMarshalStateWithLimits(limits Limits) *marshalState {
 	limits = normalizeLimits(limits)
-	return &marshalState{active: make(map[marshalReference]struct{}), limits: limits, budget: newTraversalBudget(limits)}
+	return &marshalState{
+		active: make(map[marshalReference]struct{}), limits: limits,
+		budget: newTraversalBudget(limits), names: make(map[string]struct{}),
+		helpers: newOutputBuffer(limits.MaxOutputBytes),
+	}
+}
+
+func (s *marshalState) reserveName(name string) {
+	s.names[name] = struct{}{}
+	s.declarations++
+}
+
+// Empty literals need a contextual type even when nested in a value.
+// Declare them before the containing constant and refer to them by name.
+func (s *marshalState) writeEmptyReference(rv reflect.Value, buf *outputBuffer) error {
+	if s.declarations >= s.limits.MaxDeclarations {
+		return encodingLimit("declaration limit exceeded")
+	}
+	var name string
+	for {
+		s.nextHelper++
+		name = fmt.Sprintf("_tlpsEmpty%d", s.nextHelper)
+		if len(name) > s.limits.MaxIdentifierBytes {
+			return encodingLimit("identifier length exceeds configured limit")
+		}
+		if _, exists := s.names[name]; !exists {
+			break
+		}
+	}
+	s.reserveName(name)
+	if err := s.writeTypedEmpty(s.helpers, name, rv.Type()); err != nil {
+		return err
+	}
+	_, _ = buf.WriteString(name)
+	return s.helpers.Err()
+}
+
+func (s *marshalState) finish(body *outputBuffer) ([]byte, error) {
+	if err := body.Err(); err != nil {
+		return nil, err
+	}
+	if err := s.helpers.Err(); err != nil {
+		return nil, err
+	}
+	out := newOutputBuffer(s.limits.MaxOutputBytes)
+	_, _ = out.Write(s.helpers.Bytes())
+	_, _ = out.Write(body.Bytes())
+	if err := out.Err(); err != nil {
+		return nil, err
+	}
+	return append([]byte(nil), out.Bytes()...), nil
+}
+
+// writeTypedEmpty writes a contextual type for a known empty collection.
+// Struct values have no portable Go type name, so their object shape is
+// represented as a map. Unknown or recursive element types use any.
+func (s *marshalState) writeTypedEmpty(buf *outputBuffer, name string, typ reflect.Type) error {
+	literal := "{}"
+	if typ.Kind() == reflect.Slice || typ.Kind() == reflect.Array {
+		literal = "[]"
+	}
+	typeName := collectionType(typ, make(map[reflect.Type]bool), 1, s.limits)
+	// All emitted type constructors have one argument, so node count and
+	// depth are equal for these expressions.
+	nodes := strings.Count(typeName, "<") + 1
+	if nodes > s.limits.MaxTypeDepth {
+		return encodingLimit("maximum type expression depth exceeded")
+	}
+	if nodes > s.limits.MaxTypeNodes-s.typeNodes {
+		return encodingLimit("type node limit exceeded")
+	}
+	s.typeNodes += nodes
+	_, _ = fmt.Fprintf(buf, "const %s: %s = %s;\n", name, typeName, literal)
+	return buf.Err()
+}
+
+func collectionType(typ reflect.Type, active map[reflect.Type]bool, depth int, limits Limits) string {
+	if depth > limits.MaxTypeDepth || active[typ] {
+		return "any"
+	}
+	if typ == reflect.TypeOf(Number("")) {
+		return "number"
+	}
+	active[typ] = true
+	defer delete(active, typ)
+	switch typ.Kind() {
+	case reflect.String:
+		return "string"
+	case reflect.Bool:
+		return "bool"
+	case reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
+		reflect.Float32, reflect.Float64:
+		return typ.Kind().String()
+	case reflect.Int, reflect.Uint:
+		return "number"
+	case reflect.Slice, reflect.Array:
+		return "array<" + collectionType(typ.Elem(), active, depth+1, limits) + ">"
+	case reflect.Map:
+		if typ.Key().Kind() == reflect.String {
+			return "map<" + collectionType(typ.Elem(), active, depth+1, limits) + ">"
+		}
+	case reflect.Struct:
+		return "map<any>"
+	}
+	// Pointer and interface element types may contain null or diverse values.
+	return "any"
 }
 
 func (s *marshalState) enterValue() (func(), error) {
@@ -1093,6 +1243,16 @@ func marshalTopLevel(rv reflect.Value, buf *outputBuffer, state *marshalState) e
 		if declarations > state.limits.MaxDeclarations {
 			return encodingLimit("declaration limit exceeded")
 		}
+		for i := 0; i < rv.NumField(); i++ {
+			field := rt.Field(i)
+			if field.IsExported() {
+				name := fieldTagName(field)
+				if name == "" {
+					name = lowerCamelCase(field.Name)
+				}
+				state.reserveName(name)
+			}
+		}
 		seen := make(map[string]struct{}, rv.NumField())
 		for i := 0; i < rv.NumField(); i++ {
 			field := rt.Field(i)
@@ -1137,6 +1297,7 @@ func marshalTopLevel(rv reflect.Value, buf *outputBuffer, state *marshalState) e
 			if key.Kind() != reflect.String {
 				return fmt.Errorf("tlps: map keys must be strings")
 			}
+			state.reserveName(key.String())
 		}
 		sort.Slice(keys, func(i, j int) bool { return keys[i].String() < keys[j].String() })
 		for _, key := range keys {
@@ -1276,10 +1437,23 @@ func writeConst(name string, rv reflect.Value, buf *outputBuffer, state *marshal
 	case reflect.Interface:
 		return writeElement(rv, buf, state)
 	case reflect.Slice, reflect.Array:
+		if rv.Kind() == reflect.Slice && rv.IsNil() {
+			_, _ = fmt.Fprintf(buf, "const %s = null;\n", name)
+			return nil
+		}
+		if rv.Len() == 0 {
+			return state.writeTypedEmpty(buf, name, rv.Type())
+		}
 		return writeSliceConst(name, rv, buf, state)
 	case reflect.Struct:
+		if exportedFieldCount(rv.Type()) == 0 {
+			return state.writeTypedEmpty(buf, name, rv.Type())
+		}
 		return writeStructConst(name, rv, buf, "", state)
 	case reflect.Map:
+		if !rv.IsNil() && rv.Len() == 0 && rv.Type().Key().Kind() == reflect.String {
+			return state.writeTypedEmpty(buf, name, rv.Type())
+		}
 		return writeMapConst(name, rv, buf, "", state)
 	default:
 		return fmt.Errorf("tlps: unsupported type %s", rv.Kind())
@@ -1310,6 +1484,21 @@ func writeSliceConst(name string, rv reflect.Value, buf *outputBuffer, state *ma
 }
 
 func writeElement(rv reflect.Value, buf *outputBuffer, state *marshalState) error {
+	// Pointer and interface wrappers do not add semantic value nodes.
+	for rv.IsValid() && (rv.Kind() == reflect.Pointer || rv.Kind() == reflect.Interface) {
+		if rv.IsNil() {
+			rv = reflect.Value{}
+			break
+		}
+		if rv.Kind() == reflect.Pointer {
+			leave, ok := state.enterReference(rv)
+			if !ok {
+				return marshalCycleDiagnostic()
+			}
+			defer leave()
+		}
+		rv = rv.Elem()
+	}
 	if !rv.IsValid() {
 		leave, err := state.enterValue()
 		if err != nil {
@@ -1318,50 +1507,6 @@ func writeElement(rv reflect.Value, buf *outputBuffer, state *marshalState) erro
 		defer leave()
 		_, _ = buf.WriteString("null")
 		return nil
-	}
-	// Nulls and interface/pointer wrappers are not semantic value nodes.
-	if rv.Kind() == reflect.Pointer && rv.IsNil() {
-		leave, err := state.enterValue()
-		if err != nil {
-			return err
-		}
-		defer leave()
-		_, _ = buf.WriteString("null")
-		return nil
-	}
-	if rv.Kind() == reflect.Interface && rv.IsNil() {
-		leave, err := state.enterValue()
-		if err != nil {
-			return err
-		}
-		defer leave()
-		_, _ = buf.WriteString("null")
-		return nil
-	}
-
-	for rv.Kind() == reflect.Pointer {
-		if rv.IsNil() {
-			_, _ = buf.WriteString("null")
-			return nil
-		}
-		leave, ok := state.enterReference(rv)
-		if !ok {
-			return marshalCycleDiagnostic()
-		}
-		defer leave()
-		rv = rv.Elem()
-	}
-	for rv.Kind() == reflect.Interface {
-		if rv.IsNil() {
-			leave, err := state.enterValue()
-			if err != nil {
-				return err
-			}
-			defer leave()
-			_, _ = buf.WriteString("null")
-			return nil
-		}
-		rv = rv.Elem()
 	}
 	leaveValue, err := state.enterValue()
 	if err != nil {
@@ -1377,15 +1522,6 @@ func writeElement(rv reflect.Value, buf *outputBuffer, state *marshalState) erro
 		}
 		_, _ = buf.WriteString(string(number))
 		return nil
-	}
-
-	// Handle interface{} values by extracting the concrete value BEFORE the switch
-	if rv.Kind() == reflect.Interface {
-		// Get the concrete value contained in the interface
-		concrete := rv.Interface()
-		// Create a new reflect.Value from the concrete value
-		concreteRV := reflect.ValueOf(concrete)
-		return writeElement(concreteRV, buf, state)
 	}
 
 	switch rv.Kind() {
@@ -1430,6 +1566,13 @@ func writeElement(rv reflect.Value, buf *outputBuffer, state *marshalState) erro
 	case reflect.Bool:
 		_, _ = buf.WriteString(strconv.FormatBool(rv.Bool()))
 	case reflect.Slice:
+		if rv.IsNil() {
+			_, _ = buf.WriteString("null")
+			return nil
+		}
+		if rv.Len() == 0 {
+			return state.writeEmptyReference(rv, buf)
+		}
 		if err := state.budget.chargeArray(lexer.Position{}, rv.Len(), PhaseEncoding); err != nil {
 			return err
 		}
@@ -1449,6 +1592,9 @@ func writeElement(rv reflect.Value, buf *outputBuffer, state *marshalState) erro
 		}
 		_, _ = buf.WriteString("]")
 	case reflect.Array:
+		if rv.Len() == 0 {
+			return state.writeEmptyReference(rv, buf)
+		}
 		if err := state.budget.chargeArray(lexer.Position{}, rv.Len(), PhaseEncoding); err != nil {
 			return err
 		}
@@ -1463,8 +1609,14 @@ func writeElement(rv reflect.Value, buf *outputBuffer, state *marshalState) erro
 		}
 		_, _ = buf.WriteString("]")
 	case reflect.Struct:
+		if exportedFieldCount(rv.Type()) == 0 {
+			return state.writeEmptyReference(rv, buf)
+		}
 		return writeInlineStruct(rv, buf, "", state)
 	case reflect.Map:
+		if !rv.IsNil() && rv.Len() == 0 && rv.Type().Key().Kind() == reflect.String {
+			return state.writeEmptyReference(rv, buf)
+		}
 		return writeInlineMap(rv, buf, "", state)
 	default:
 		return fmt.Errorf("tlps: unsupported element type %s", rv.Kind())
@@ -1537,7 +1689,7 @@ func writeStructFields(rv reflect.Value, buf *outputBuffer, indent string, state
 			return &DiagnosticError{msg: "cannot encode invalid UTF-8 object key", code: CodeEncoding, phase: PhaseEncoding, severity: SeverityError}
 		}
 		seen[fName] = struct{}{}
-		_, _ = buf.WriteString(indent + formatObjectKey(fName) + ": ")
+		_, _ = buf.WriteString(indent + formatGoObjectKey(fName) + ": ")
 		if err := writeElement(rv.Field(i), buf, state); err != nil {
 			return err
 		}
@@ -1649,7 +1801,7 @@ func writeMapFields(rv reflect.Value, buf *outputBuffer, indent string, state *m
 			_, _ = buf.WriteString(",\n")
 		}
 		first = false
-		_, _ = buf.WriteString(indent + formatObjectKey(key.String()) + ": ")
+		_, _ = buf.WriteString(indent + formatGoObjectKey(key.String()) + ": ")
 		if err := writeElement(rv.MapIndex(key), buf, state); err != nil {
 			return err
 		}
@@ -1665,6 +1817,14 @@ func formatObjectKey(key string) string {
 		return key
 	}
 	return strconv.Quote(key)
+}
+
+func formatGoObjectKey(key string) string {
+	if validIdentifier(key) {
+		return key
+	}
+	quoted, _ := quoteCanonicalString(key)
+	return quoted
 }
 
 // lowerCamelCase converts a Go-style exported identifier to the key generated

@@ -71,6 +71,84 @@ fmt.Println(string(data))
 // const port = 8080;
 ```
 
+`Marshal` encodes a struct or string-keyed map as a document with one
+top-level constant per field or key. It never adds a `default` declaration.
+Use `MarshalDefault` to encode a value under one name and explicitly select
+it as the default. Read that value with `UnmarshalDefault`.
+
+```go
+package main
+
+import (
+    "fmt"
+
+    "github.com/davidson-nathan/tlps/go"
+)
+
+type Config struct {
+    Dependencies map[string]string `tlps:"dependencies"`
+    Allow        []string          `tlps:"allow"`
+}
+
+func main() {
+    config := Config{
+        Dependencies: map[string]string{},
+        Allow:        []string{},
+    }
+    data, err := tlps.MarshalDefault("config", config)
+    if err != nil {
+        panic(err)
+    }
+
+    var decoded Config
+    if err := tlps.UnmarshalDefault(data, &decoded); err != nil {
+        panic(err)
+    }
+    fmt.Println(decoded.Dependencies != nil, decoded.Allow != nil)
+}
+// Output:
+// true true
+```
+
+Empty maps and slices retain their type information in the generated source.
+For example, a named empty string slice can be written as
+`const allow: array<string> = [];`. Nested empty collections use typed
+helper constants referenced by the containing value. The encoder uses `any`
+for element types without a portable mapping, including `[]any` and
+`map[string]any`. Nil maps and slices encode as `null` and decode to nil;
+non-nil empty collections decode to non-nil empty collections.
+
+Helper constants are visible in the document root. Use `UnmarshalDefault` or
+`UnmarshalNamed` to decode the selected value without including helpers.
+`Unmarshal` decodes every root constant.
+
+For multiple named values, use the builder and select the default explicitly.
+Check the errors returned by each operation.
+
+```go
+builder := tlps.NewBuilder()
+if err := builder.Const("development", devConfig); err != nil {
+    panic(err)
+}
+if err := builder.Const("production", prodConfig); err != nil {
+    panic(err)
+}
+if err := builder.Default("production"); err != nil {
+    panic(err)
+}
+doc, err := builder.Build()
+if err != nil {
+    panic(err)
+}
+data, err := doc.Marshal()
+if err != nil {
+    panic(err)
+}
+```
+
+The builder accepts at most one default, which must name an existing constant.
+The emitted default declaration comes after all declarations.
+
 Anonymous Go fields are structural fields in TLPS, not promoted fields. An
 anonymous `Base` field is encoded as `base` by lowerCamelCase, or by its
 explicit `tlps` tag, and its contents remain nested:
@@ -212,6 +290,12 @@ must have string keys, non-finite floating-point values are rejected, and
 active reference cycles are rejected with `tlps: cannot marshal cyclic value`.
 Anonymous Go fields are emitted as named nested fields, never flattened.
 
+### `MarshalDefault(name string, v any) ([]byte, error)`
+Encodes `v` as the named constant `name` and appends `default name;`.
+The name must be a valid, non-reserved constant identifier. The result can be
+read with `UnmarshalDefault` or `UnmarshalNamed`. Encoding errors, cycle
+detection, and resource limits apply as with `Marshal`.
+
 ### `NewDecoder(r io.Reader) *Decoder`
 Creates a decoder that reads from an input stream.
 
@@ -239,8 +323,8 @@ When decoding to `map[string]any` or an empty interface, strings, booleans,
 arrays, objects, and null retain their natural Go forms, while numbers are
 `tlps.Number` values. An interface with methods, a non-string map key type, an
 unexported destination field, or an unmatched struct field is rejected.
-Null assigns to pointers and empty interfaces. Assigning null to a non-pointer
-destination is rejected with a diagnostic that suggests a pointer type.
+Null assigns to pointers, maps, slices, and interfaces. Assigning null to a
+non-nullable destination, such as a string or integer, is rejected.
 Missing fields in an ordinary Go destination retain the destination's zero
 value. Struct-schema required-field checking applies to TLPS struct
 instantiation, not to an unrelated Go destination struct.
@@ -264,11 +348,14 @@ integers use exact decimal notation. Finite floats use the shortest decimal
 form selected for their width and do not use non-finite values. `Number`
 values are emitted using their validated original lexemes. Slices and arrays
 are inline. Nested structs and maps are multiline with four-space indentation.
-Nil pointers and interfaces encode as `null`. Nil nested maps also encode as
-`null`. A nil top-level map, cyclic pointer/map/slice graph, non-string map
-key, duplicate generated key, invalid `Number`, non-finite float, or
-unsupported Go kind is rejected. Shared acyclic values may be reused in
-separate branches.
+Nil pointers, interfaces, maps, and slices encode as `null` when used as
+values. Non-nil empty collections encode with explicit TLPS types. Nested
+helper constants are generated deterministically and avoid collisions with
+user-provided constant names. Reserved keyword and invalid identifier keys
+are quoted. A nil top-level map passed to `Marshal`, a cyclic pointer/map/slice
+graph, a non-string map key, a duplicate generated key, an invalid `Number`,
+a non-finite float, or an unsupported Go kind is rejected. Shared acyclic
+values may be reused in separate branches.
 
 `Marshal` encodes values, not retained schema declarations. Use
 `Document.Marshal` when type, struct, enum, union, default, or reference
