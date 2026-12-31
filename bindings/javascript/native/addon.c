@@ -968,7 +968,7 @@ static napi_value canonical_document(napi_env env, napi_callback_info info)
 static napi_value canonical_with_default(napi_env env, napi_callback_info info)
 {
     size_t argc = 2u, length = 0u, required = 0u;
-    napi_value argv[2], external, result;
+    napi_value argv[2], external, result = NULL;
     TlpsNapiDocumentHandle* handle = NULL;
     Tlps_TextView name;
     Tlps_Status status;
