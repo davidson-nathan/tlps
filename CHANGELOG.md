@@ -2,6 +2,23 @@
 
 Release notes for TLPS are listed in reverse chronological order.
 
+## [0.3.3] (2026-12-31)
+
+### Added
+- Add native value encoding and explicit default selection across language implementations.
+- Add Go `MarshalDefault`, Python `dumps` and `dumps_default`, and JavaScript `stringify` and `stringifyDefault`.
+- Add C native value encoding, C++ document conversion, and Rust native/default document helpers.
+- Add APIs to select a default when encoding existing documents.
+
+### Changed
+- Preserve contextual types for empty collections, including nested collections.
+- Update Rust and C++ validation for explicitly typed empty collections.
+- Update WebAssembly loading and Emscripten build handling.
+
+### Fixed
+- Preserve nil versus empty Go collections when marshaling and unmarshaling.
+- Quote reserved Go object keys during encoding.
+
 ## [0.3.2] (2026-12-30)
 
 ### Fixed
