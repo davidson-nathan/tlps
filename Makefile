@@ -348,11 +348,15 @@ test-python-local: test-bindings-python
 test-javascript-local: test-bindings-js test-bindings-js-native typecheck-bindings test-bindings-typed test-bindings-js-package-local
 
 .PHONY: ci
-.PHONY: check-release
-check-release:
+.PHONY: check-release check-vscode-engine
+check-vscode-engine:
+	$(PYTHON) -B editors/vscode/scripts/verify-vsix.py --check-source
+
+check-release: check-vscode-engine
 	python3 -B scripts/test-marketplace.py
 	python3 -B scripts/test-release-ci.py
 	python3 -B scripts/test-release-artifacts.py
+	$(PYTHON) -B scripts/test-vscode-engine.py
 	python3 -B scripts/check-vsce-oidc.py
 
 ci: check-release check-go-release

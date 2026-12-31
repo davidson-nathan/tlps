@@ -50,6 +50,7 @@ ENGINE_MODULES = {
     "codec.mjs",
     "convert.mjs",
     "document.mjs",
+    "encode.mjs",
     "errors.mjs",
     "guards.mjs",
     "index.mjs",
@@ -64,10 +65,31 @@ def fail(message):
     raise ValueError(message)
 
 
+def check_engine_modules(modules, origin):
+    missing = sorted(ENGINE_MODULES - modules)
+    unexpected = sorted(modules - ENGINE_MODULES)
+    if missing or unexpected:
+        fail(f"{origin} engine modules differ from the allowlist "
+             f"(missing: {missing}, unexpected: {unexpected})")
+
+
+def check_engine_source():
+    source = Path(__file__).resolve().parents[3] / "bindings" / "javascript" / "src"
+    modules = {path.relative_to(source).as_posix() for path in source.rglob("*.mjs") if path.is_file()}
+    check_engine_modules(modules, "JavaScript source")
+    print("VSIX engine allowlist matches JavaScript source")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("vsix", type=Path)
+    parser.add_argument("vsix", type=Path, nargs="?")
+    parser.add_argument("--check-source", action="store_true", help="Check the allowlist against source files")
     args = parser.parse_args()
+    if args.check_source == (args.vsix is not None):
+        parser.error("provide either a VSIX path or --check-source")
+    if args.check_source:
+        check_engine_source()
+        return
     path = args.vsix.resolve()
     if not path.is_file():
         fail(f"VSIX does not exist: {path}")
@@ -171,8 +193,7 @@ def main():
             for name in names
             if name.startswith(engine_src) and name.endswith(".mjs")
         }
-        if staged_modules != ENGINE_MODULES:
-            fail("VSIX engine module set is incomplete or contains unexpected files")
+        check_engine_modules(staged_modules, "VSIX")
 
         backup_root = Path.home() / ".codex-backups"
         backup_root.mkdir(parents=True, exist_ok=True)
